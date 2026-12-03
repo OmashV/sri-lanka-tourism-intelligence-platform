@@ -1,0 +1,27 @@
+[
+    {
+        "name": "colombo",
+        "latitude": 6.9271,
+        "longitude": 79.8612
+    },
+    {
+        "name": "negombo",
+        "latitude": 7.2083,
+        "longitude": 79.8358
+    },
+    {
+        "name": "kandy",
+        "latitude": 7.2906,
+        "longitude": 80.6337
+    },
+    {
+        "name": "galle",
+        "latitude": 6.0535,
+        "longitude": 80.2210
+    },
+    {
+        "name": "ella",
+        "latitude": 6.8667,
+        "longitude": 81.0466
+    }
+]
