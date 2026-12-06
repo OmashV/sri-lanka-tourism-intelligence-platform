@@ -162,12 +162,208 @@ For simulated realized revenue, sum only rows with `booking_status=completed`
 and `payment_status=paid`. The dataset contains synthetic IDs and categorical
 payment statuses.
 
+## Day 04 – Local PostgreSQL
+
+The `postgres` Compose service uses PostgreSQL 17 and publishes it at
+`127.0.0.1:5434` by default. `DB_PORT` sets the host port for both Compose and
+the Python connection helper. PostgreSQL listens on port `5432` inside the
+container. The `postgres_data` named volume holds the database files.
+
+From the project root in PowerShell, install the Python dependencies and create
+the environment file if needed.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+if (-not (Test-Path -LiteralPath .env)) {
+    Copy-Item -LiteralPath .env.example -Destination .env
+}
+```
+
+Add any missing settings from `.env.example` to `.env` and set
+`POSTGRES_PASSWORD` to a local password. Use single quotes around values
+containing `$` or `#`. Git ignores `.env`. The default database and role are
+`tourism_dw` and `tourism_app`. PostgreSQL uses these initialization settings
+when it creates the database in an empty volume.
+
+With Docker Desktop running, start the service, wait for the `pg_isready`
+health check, and verify the application connection.
+
+```powershell
+docker compose up -d --wait postgres
+docker compose ps postgres
+.\.venv\Scripts\python.exe -m src.database.check_connection
+```
+
+The Python check executes `SELECT 1` and returns exit code `1` if it cannot
+verify the connection. Application code can use
+`src.database.connection.get_engine()` to reuse a SQLAlchemy pool with
+connection pre-ping. The helper reads the project-root `.env`. Process
+environment variables take precedence. Use `docker compose stop postgres`
+to stop the local service while retaining its named volume.
+
+### Initialize and load staging
+
+After the connection check succeeds, apply the versioned migrations and choose
+either the full load or an individual dataset. Append `--force` to reload a
+snapshot that would otherwise be skipped.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.database.init_db
+.\.venv\Scripts\python.exe -m src.loading.load_data --dataset all --year 2025
+
+# Individual loads
+.\.venv\Scripts\python.exe -m src.loading.load_data --dataset weather --year 2025
+.\.venv\Scripts\python.exe -m src.loading.load_data --dataset tourism --year 2025
+.\.venv\Scripts\python.exe -m src.loading.load_data --dataset bookings --year 2025
+```
+
+`sql/migrations/` creates `staging`, `audit`, `silver`, and `gold`.
+`audit.schema_migrations` tracks applied filenames and SHA-256 digests, so
+initialization can be rerun. Day 04 loads `staging` and `audit`. The `silver`
+and `gold` schemas are reserved for later work.
+
+| Table | Grain and loading strategy |
+| --- | --- |
+| `staging.weather_daily` | One location and date. Each discovered weather file is validated and upserted with units and source path. A partial month updates its supplied dates. Legitimate missing measurements remain SQL `NULL`. |
+| `staging.tourism_arrivals` | One year, month, and source market. The market key hashes normalized SLTDA region, subregion, and country, including the geography of each `Others` row. Published values and PDF page lineage are retained. |
+| `staging.tourism_monthly_summary` | One year and month. The loader checks reconciled counts and validation status against the quality report and retains the published monthly and YTD fields. |
+| `staging.bookings` | One synthetic booking. The yearly snapshot uses check-in dates to scope replacement and retains source files, exact quoted amounts, and booking and payment statuses. |
+
+Tourism reads all 12 months from the configured `tourism_v2` root and accepts
+`PASS` or reviewed `WARNING` partitions with zero critical errors. The reviewed
+periods come from `config/booking_simulation.json`. A successful monthly
+transaction replaces the detail and summary together and archives the original
+quality report. Bookings validate all files declared in `dataset_metadata.json`
+before replacing the selected check-in year and archiving that metadata.
+Cancelled bookings retain their quoted value. Simulated realized revenue uses
+completed, paid bookings.
+
+`audit.pipeline_runs` records the dataset selection, year, status, and counts.
+`audit.partition_loads` records successes, skips, and failures with source
+fingerprints when available. Tourism fingerprints cover both CSVs and the quality
+report. Booking fingerprints cover every declared CSV and the annual metadata.
+The loader checks the staged values and the archived JSON document, where
+applicable, before skipping an unchanged snapshot. PostgreSQL transaction-level
+advisory locks serialize writers for a partition. Successful audit writes commit
+with staging, and failures are logged in a separate audit transaction after
+rollback. The command continues through independent partitions and exits with
+code `1` if any fail. `audit.data_quality_reports` and
+`audit.booking_dataset_metadata` preserve the original JSON text by run.
+
+### Verify and shut down
+
+With the default role and database, open a read-only `psql` session to check the
+2025 load.
+
+```powershell
+docker compose exec -e 'PGOPTIONS=-c default_transaction_read_only=on' postgres psql -X -U tourism_app -d tourism_dw
+```
+
+```sql
+SELECT count(*) AS weather_rows, count(DISTINCT location_id) AS locations
+FROM staging.weather_daily
+WHERE weather_date >= DATE '2025-01-01' AND weather_date < DATE '2026-01-01';
+
+SELECT location_id, count(*) AS daily_rows, min(weather_date) AS first_date,
+       max(weather_date) AS last_date,
+       count(*) FILTER (WHERE temperature_2m_max IS NULL) AS missing_max,
+       count(*) FILTER (WHERE temperature_2m_min IS NULL) AS missing_min,
+       count(*) FILTER (WHERE precipitation_sum IS NULL) AS missing_precipitation
+FROM staging.weather_daily
+WHERE weather_date >= DATE '2025-01-01' AND weather_date < DATE '2026-01-01'
+GROUP BY location_id ORDER BY location_id;
+
+SELECT count(*) AS market_rows, sum(total_arrivals) AS arrivals_2025,
+       sum(previous_year_arrivals) AS arrivals_2024
+FROM staging.tourism_arrivals WHERE year = 2025;
+SELECT count(*) AS monthly_summaries FROM staging.tourism_monthly_summary WHERE year = 2025;
+
+SELECT count(*) AS staged_booking_rows, count(DISTINCT hotel_id) AS hotels,
+       count(*) FILTER (WHERE booking_status <> 'cancelled') AS non_cancelled_bookings
+FROM staging.bookings
+WHERE check_in_date >= DATE '2025-01-01' AND check_in_date < DATE '2026-01-01';
+
+SELECT count(*) AS completed_paid_bookings,
+       coalesce(sum(total_amount_usd), 0) AS simulated_realized_revenue_usd
+FROM staging.bookings
+WHERE check_in_date >= DATE '2025-01-01' AND check_in_date < DATE '2026-01-01'
+  AND booking_status = 'completed' AND payment_status = 'paid';
+```
+
+The weather primary key is `(location_id, weather_date)`. The complete 2025
+load has 365 daily rows for each of five locations. Bookings use the status
+`cancelled` with payment status `not_charged`. The staged row count includes all
+statuses so it can reconcile to the source count. The revenue query includes
+only completed, paid stays.
+
+### Audit verification
+
+Run these queries in the same read-only `psql` session. The first two show recent
+runs and their outcomes. The remaining queries show the last successful
+fingerprints, the archived documents, and applied migrations.
+
+```sql
+SELECT run_id, dataset_selection, status, started_at, completed_at, row_counts, error_message
+FROM audit.pipeline_runs
+WHERE reporting_year = 2025 ORDER BY started_at DESC LIMIT 10;
+
+SELECT r.run_id, r.started_at, r.dataset_selection, r.status,
+       count(*) FILTER (WHERE p.status = 'SUCCESS') AS loaded,
+       count(*) FILTER (WHERE p.status = 'SKIPPED') AS skipped,
+       count(*) FILTER (WHERE p.status = 'FAILED') AS failed
+FROM audit.pipeline_runs AS r
+LEFT JOIN audit.partition_loads AS p USING (run_id)
+WHERE r.reporting_year = 2025
+GROUP BY r.run_id ORDER BY r.started_at DESC LIMIT 10;
+
+SELECT DISTINCT ON (p.dataset, p.partition_key)
+       p.dataset, p.partition_key, p.run_id, p.records_loaded, p.completed_at, p.source_sha256
+FROM audit.partition_loads AS p
+JOIN audit.pipeline_runs AS r USING (run_id)
+WHERE r.reporting_year = 2025 AND p.status = 'SUCCESS'
+ORDER BY p.dataset, p.partition_key, p.load_id DESC;
+
+SELECT DISTINCT ON (month) month, validation_status, source_file, source_sha256,
+       json_array_length(document->'issues') AS warning_count
+FROM audit.data_quality_reports
+WHERE year = 2025 ORDER BY month, loaded_at DESC, run_id DESC;
+
+SELECT year, record_count, source_file, source_sha256,
+       document->>'seed' AS seed, document->>'is_synthetic' AS is_synthetic
+FROM audit.booking_dataset_metadata
+WHERE year = 2025 ORDER BY loaded_at DESC, run_id DESC LIMIT 1;
+
+SELECT version, applied_at, source_sha256
+FROM audit.schema_migrations ORDER BY version;
+```
+
+### Day 04 results
+
+The 2025 load staged 1,825 weather rows, 1,032 tourism detail rows, 12 tourism
+summaries, and 10,000 synthetic bookings across 25 hotels. Tourism reconciled to
+2,362,521 current-year arrivals and 2,053,465 prior-year arrivals. The audit
+recorded 60 weather partitions, 12 tourism partitions, and one booking snapshot.
+An unchanged rerun skipped all 73 partitions. A forced reload recorded 73
+successes and zero failures.
+
+The 2025 booking rows include 914 cancellations and 9,086 non-cancelled bookings.
+The simulated realized revenue query returned USD 10,472,291.47 across 6,243
+completed, paid bookings.
+
+The Day 04 automated run reported **129 passed** and **one skipped**. The
+follow-up run with the test database guards reported **138 passed** and **one
+skipped**. In both runs, the skipped case was the live PostgreSQL integration
+test.
+
+Exit `psql` with `\q`, then run `docker compose stop postgres` to stop the service
+and retain the volume.
+
 ## Tests
 
 ```sh
-python -m pytest -ra
-python -m pytest -m 'not pdf_integration'
-python -m pytest -ra -m pdf_integration
+python -m pytest tests/ -ra
+python -m pytest tests/ -m 'not pdf_integration and not postgres_integration'
+python -m pytest tests/ -ra -m pdf_integration
 ```
 
 Weather unit tests use mocked Open-Meteo responses. Tourism unit tests use
@@ -177,3 +373,39 @@ tourism fixtures and temporary output directories and can be run with
 the 12 original 2025 reports and verify the national totals, table pages, and
 known published discrepancies. A missing PDF is reported as `SKIPPED` with its
 month and is excluded from the pass count.
+
+Loader tests use temporary source files and an in-memory SQLite database for
+transaction checks.
+
+### Run the optional PostgreSQL integration test
+
+The test requires one environment variable, `TOURISM_TEST_DATABASE_URL`. Its
+value must be a `postgresql+psycopg` URL for `tourism_dw_test` using the
+`tourism_dw_test_runner` login. It skips when the variable is unset. Before each
+database checkout, the test verifies the connected database, login, and active
+role. It requires the restricted login to own the test database.
+
+From the project root in PowerShell, run these one-time setup commands against
+the `postgres` maintenance database. Choose a separate test password when
+`psql` prompts for it.
+
+```powershell
+docker compose exec postgres psql -X -U tourism_app -d postgres -v ON_ERROR_STOP=1 -c 'CREATE ROLE tourism_dw_test_runner LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;'
+docker compose exec postgres psql -X -U tourism_app -d postgres -v ON_ERROR_STOP=1 -c '\password tourism_dw_test_runner'
+docker compose exec postgres psql -X -U tourism_app -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE tourism_dw_test OWNER tourism_dw_test_runner;'
+```
+
+Run the test with the test password. The URL uses the default host port `5434`.
+If you configured a different host port, use it in the URL.
+
+```powershell
+$testCredential = [PSCredential]::new('tourism_dw_test_runner', (Read-Host 'Test role password' -AsSecureString))
+$encodedTestPassword = [Uri]::EscapeDataString($testCredential.GetNetworkCredential().Password)
+$env:TOURISM_TEST_DATABASE_URL = "postgresql+psycopg://tourism_dw_test_runner:${encodedTestPassword}@127.0.0.1:5434/tourism_dw_test"
+try {
+    .\.venv\Scripts\python.exe -m pytest tests/ -ra -m postgres_integration
+} finally {
+    Remove-Item Env:TOURISM_TEST_DATABASE_URL
+    Remove-Variable testCredential, encodedTestPassword
+}
+```
