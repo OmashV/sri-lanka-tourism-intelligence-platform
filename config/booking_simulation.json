@@ -1,0 +1,27 @@
+{
+  "reference_month_day": "10-01",
+  "approved_warning_months": [
+    "2025-01", "2025-03", "2025-04", "2025-05", "2025-06",
+    "2025-07", "2025-08", "2025-09", "2025-10", "2025-11"
+  ],
+  "destinations": {
+    "colombo": {"weight": 30, "price_multiplier": 1.20},
+    "negombo": {"weight": 20, "price_multiplier": 0.95},
+    "kandy": {"weight": 18, "price_multiplier": 0.90},
+    "galle": {"weight": 20, "price_multiplier": 1.10},
+    "ella": {"weight": 12, "price_multiplier": 0.85}
+  },
+  "room_types": {
+    "standard": {"weight": 55, "base_rate_usd": 75},
+    "deluxe": {"weight": 30, "base_rate_usd": 120},
+    "suite": {"weight": 15, "base_rate_usd": 210}
+  },
+  "booking_channels": {
+    "direct": 35,
+    "online_travel_agency": 45,
+    "travel_agent": 15,
+    "corporate": 5
+  },
+  "pricing": {"minimum_rate_multiplier": 0.85, "maximum_rate_multiplier": 1.15},
+  "status_probabilities": {"cancellation": 0.10, "no_show": 0.03}
+}

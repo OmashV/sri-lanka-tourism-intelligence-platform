@@ -2,11 +2,9 @@
 
 import json
 import logging
-from collections.abc import Iterator
 from contextlib import nullcontext
 from datetime import date
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
 import pytest
@@ -40,13 +38,6 @@ def daily_body(day: str, max_temperature: float | None = 31.0) -> bytes:
         "extra_metadata": "retained",
     }
     return (" " + json.dumps(payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-
-
-@pytest.fixture
-def workspace_tmp_path(pytestconfig: pytest.Config) -> Iterator[Path]:
-    """Give each file-based test its own writable directory inside the project."""
-    with TemporaryDirectory(prefix=".pytest-tmp-", dir=pytestconfig.rootpath) as directory:
-        yield Path(directory)
 
 
 @pytest.fixture
