@@ -1,0 +1,32 @@
+name: tourism_intelligence
+version: "1.0.0"
+config-version: 2
+profile: tourism_intelligence
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  tourism_intelligence:
+    silver:
+      +schema: silver
+      +materialized: view
+    gold:
+      +schema: gold
+      +materialized: table
+
+seeds:
+  tourism_intelligence:
+    locations:
+      +schema: silver
+      +column_types:
+        location_id: text
+        latitude: numeric
+        longitude: numeric
+
+data_tests:
+  +schema: silver
+  +store_failures: false

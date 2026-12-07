@@ -1,0 +1,261 @@
+version: 2
+
+models:
+  - name: dim_date
+    description: One row per calendar date over full years bounded by actual weather, SLTDA and booking dates.
+    columns:
+      - name: date_key
+        description: Calendar date as a YYYYMMDD integer.
+        data_tests: [not_null, unique]
+      - name: calendar_date
+        data_tests: [not_null, unique]
+      - name: day_of_week
+        description: ISO weekday number, with Monday as 1 and Sunday as 7.
+
+  - name: dim_location
+    description: One row per configured Sri Lankan destination shared by weather, hotels and bookings.
+    columns:
+      - name: location_key
+        description: Deterministic key for the configured location ID.
+        data_tests: [not_null, unique]
+      - name: location_id
+        description: Stable location name from config/locations.json.
+        data_tests: [not_null, unique]
+      - name: latitude
+        description: Configured Open-Meteo latitude in decimal degrees.
+      - name: longitude
+        description: Configured Open-Meteo longitude in decimal degrees.
+
+  - name: dim_country
+    description: One row per normalized named country or explicit Unspecified member shared by tourism and bookings.
+    columns:
+      - name: country_key
+        data_tests: [not_null, unique]
+      - name: country_identity
+        description: Normalized source country label used for joining and key generation.
+        data_tests: [not_null, unique]
+      - name: is_unknown
+        description: True only for the explicit Unspecified member.
+        data_tests: [not_null]
+
+  - name: dim_market
+    description: One row per SLTDA market identity, including geographically distinct Others rows.
+    columns:
+      - name: market_key
+        description: Deterministic Day 04 market key from the region, subregion and source country label.
+        data_tests: [not_null, unique]
+      - name: country_key
+        description: Corresponding country dimension member. Others markets map to Unspecified.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_country')
+                field: country_key
+
+  - name: dim_hotel
+    description: One row per synthetic hotel ID, with its configured destination and synthetic designation.
+    columns:
+      - name: hotel_key
+        data_tests: [not_null, unique]
+      - name: hotel_id
+        data_tests: [not_null, unique]
+      - name: location_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_location')
+                field: location_key
+      - name: is_synthetic
+        data_tests: [not_null]
+
+  - name: fact_weather_daily
+    description: One daily weather observation per location and local calendar date.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [location_key, date_key]
+    columns:
+      - name: weather_key
+        data_tests: [not_null, unique]
+      - name: date_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: location_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_location')
+                field: location_key
+      - name: precipitation_mm
+        description: Total daily precipitation in millimetres. A null indicates a missing reading.
+
+  - name: fact_tourism_arrivals
+    description: One SLTDA market per reporting month with monthly counts, reported reference values and derived analytics.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [market_key, date_key]
+    columns:
+      - name: tourism_arrival_key
+        data_tests: [not_null, unique]
+      - name: date_key
+        description: Date key for the first calendar date of the SLTDA reporting month.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: market_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_market')
+                field: market_key
+      - name: country_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_country')
+                field: country_key
+      - name: total_arrivals
+        description: Market arrivals by air plus arrivals by sea for the month.
+        data_tests: [not_null]
+      - name: previous_year_arrivals
+        description: Market arrivals in the matching month of the prior year, when available.
+      - name: published_ytd_arrivals
+        description: Reported cumulative arrivals. January uses the extracted monthly value.
+      - name: calculated_ytd_arrivals
+        description: Sum of validated monthly counts when every market month from January through the reporting month is present.
+
+  - name: fact_bookings
+    description: One synthetic booking with role-playing date keys and original quoted and simulated realized measures.
+    columns:
+      - name: booking_id
+        data_tests: [not_null, unique]
+      - name: booking_date_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: check_in_date_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: check_out_date_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: hotel_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_hotel')
+                field: hotel_key
+      - name: location_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_location')
+                field: location_key
+      - name: country_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_country')
+                field: country_key
+      - name: booking_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [scheduled, confirmed, checked_in, completed, cancelled, no_show]
+      - name: payment_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [not_due, pending, paid, not_charged]
+      - name: is_synthetic
+        data_tests: [not_null]
+
+  - name: mart_tourism_monthly
+    description: One national row per reporting month with detail-derived monthly arrivals, YoY and YTD plus national published references.
+    columns:
+      - name: reporting_month
+        data_tests: [not_null, unique]
+      - name: calculated_ytd_arrivals
+        description: National arrivals summed from January when all reporting months through this month are present.
+
+  - name: mart_tourism_country_annual
+    description: One reporting year and country member, including Unspecified for aggregate market buckets.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [year, country_key]
+    columns:
+      - name: year
+        data_tests: [not_null]
+      - name: country_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_country')
+                field: country_key
+      - name: total_arrivals
+        description: Sum of available validated monthly detail counts for the reporting year.
+      - name: has_complete_year
+        description: True when the country member appears in all twelve reporting months.
+
+  - name: mart_booking_monthly_location
+    description: One check-in month and destination with synthetic whole-booking metrics.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [month_start, location_key]
+    columns:
+      - name: month_start
+        data_tests: [not_null]
+      - name: location_key
+        data_tests: [not_null]
+      - name: cancellation_rate
+        description: Cancelled bookings divided by all reservations, expressed as a fraction from zero to one.
+      - name: avg_completed_booking_value_usd
+        description: Simulated realized revenue divided by the number of completed bookings, null if there were none.
+      - name: adr_usd
+        description: Simulated realized revenue divided by completed room nights, null if there were none.
+
+  - name: mart_weather_monthly_location
+    description: One month and location with observed day counts and summaries of available daily readings.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [month_start, location_key]
+    columns:
+      - name: month_start
+        data_tests: [not_null]
+      - name: location_key
+        data_tests: [not_null]
+      - name: total_precipitation_mm
+        description: Sum of observed daily precipitation. Null when all readings are missing.

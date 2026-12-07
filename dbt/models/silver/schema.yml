@@ -1,0 +1,75 @@
+version: 2
+
+models:
+  - name: stg_weather_daily
+    description: One Open-Meteo observation per configured location and local date, with normalized units and original measurements and lineage.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [location_id, weather_date]
+    columns:
+      - name: location_id
+        data_tests: [not_null]
+      - name: weather_date
+        data_tests: [not_null]
+      - name: temperature_max_c
+        description: Daily maximum temperature in Celsius. Missing source readings stay null.
+      - name: temperature_min_c
+        description: Daily minimum temperature in Celsius. Missing source readings stay null.
+      - name: precipitation_mm
+        description: Total daily precipitation in millimetres. Missing source readings stay null.
+
+  - name: stg_tourism_arrivals
+    description: One validated SLTDA market per month, retaining published counts and rates alongside calculated growth and YTD.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [year, month, market_key]
+    columns:
+      - name: market_key
+        description: Day 04 market identity, including SLTDA geography for Others.
+        data_tests: [not_null]
+      - name: reporting_month
+        description: First calendar date of the reporting month.
+        data_tests: [not_null]
+      - name: calculated_yoy_change_pct
+        description: Percent change calculated from monthly counts. Null when the prior count is unknown or zero.
+      - name: months_observed_ytd
+        description: Number of monthly rows for this market in the reporting year through this month.
+      - name: calculated_ytd_arrivals
+        description: Cumulative current-year count from monthly details when January through the reporting month are present.
+      - name: calculated_previous_year_ytd_arrivals
+        description: Cumulative prior-year count from matching monthly details when the entire period has prior counts.
+
+  - name: stg_tourism_monthly_summary
+    description: One national published summary per month with the original quality report from the same Day 04 load.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [year, month]
+    columns:
+      - name: reporting_month
+        data_tests: [not_null]
+      - name: validation_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [PASS, WARNING]
+      - name: quality_report
+        description: Original audit JSON containing reviewed issues, published and expected values where available, and PDF page lineage.
+        data_tests: [not_null]
+
+  - name: stg_bookings
+    description: One synthetic reservation per booking ID with normalized statuses and separate quoted and realized measures.
+    columns:
+      - name: booking_id
+        data_tests: [not_null, unique]
+      - name: quoted_amount_usd
+        description: Original booking amount in USD for every reservation status.
+      - name: booked_room_nights
+        description: Booked nights multiplied by rooms for every reservation status.
+      - name: completed_room_nights
+        description: Booked room nights for completed stays and zero for other statuses.
+      - name: realized_revenue_usd
+        description: Simulated revenue for completed and paid bookings and zero for other status pairs.

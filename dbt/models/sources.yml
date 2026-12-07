@@ -1,0 +1,188 @@
+version: 2
+
+sources:
+  - name: staging
+    schema: staging
+    description: PostgreSQL tables populated by the Day 04 loaders.
+    tables:
+      - name: weather_daily
+        description: Open-Meteo daily observations, keyed by location and observation date.
+        columns:
+          - name: location_id
+            description: Location name from the weather configuration.
+          - name: weather_date
+            description: Local calendar date of the daily observation.
+          - name: temperature_2m_max
+            description: Daily maximum air temperature at two metres. Null if missing from the source.
+          - name: temperature_2m_min
+            description: Daily minimum air temperature at two metres. Null if missing from the source.
+          - name: precipitation_sum
+            description: Nonnegative daily precipitation total. Null if missing from the source.
+          - name: temperature_2m_max_unit
+            description: Source unit for the daily maximum temperature.
+          - name: temperature_2m_min_unit
+            description: Source unit for the daily minimum temperature.
+          - name: precipitation_sum_unit
+            description: Source unit for the daily precipitation total.
+          - name: time_unit
+            description: Time unit reported for the source daily date field.
+          - name: source_timezone
+            description: Time zone reported by Open-Meteo for the observation dates.
+          - name: source_file
+            description: Path identifying the loaded weather JSON file.
+          - name: loaded_at
+            description: Time-zone-aware timestamp recorded when staging loaded the row.
+
+      - name: tourism_arrivals
+        description: Validated SLTDA market detail, keyed by reporting year, month and market key.
+        columns:
+          - name: year
+            description: SLTDA reporting year.
+          - name: month
+            description: SLTDA reporting month from 1 to 12.
+          - name: market_key
+            description: SHA-256 hex digest of the normalized region, subregion and country labels.
+          - name: region
+            description: Geographic region assigned to the market row.
+          - name: subregion
+            description: Geographic subregion, if one is assigned.
+          - name: country
+            description: Normalized country or aggregate market label.
+          - name: arrivals_by_air
+            description: Current-month tourist arrivals by air for the market row.
+          - name: arrivals_by_sea
+            description: Current-month tourist arrivals by sea for the market row.
+          - name: total_arrivals
+            description: Validated current-month market total equal to arrivals by air plus arrivals by sea.
+          - name: previous_year_arrivals
+            description: Tourist arrivals for the market in the same month of the prior year, when available.
+          - name: yoy_change_pct
+            description: Published year-over-year percentage change for the month, when available.
+          - name: ytd_arrivals
+            description: Current-year cumulative market arrivals through the reporting month, when available. January uses the monthly count.
+          - name: previous_year_ytd_arrivals
+            description: Prior-year cumulative market arrivals through the matching month, when available. January uses the prior-year monthly count.
+          - name: ytd_change_pct
+            description: Published year-over-year percentage change for the cumulative period, when available. January uses the monthly percentage.
+          - name: is_other
+            description: True for an aggregate Others row.
+          - name: source_country_name
+            description: Market label preserved from the source PDF.
+          - name: source_file
+            description: Source SLTDA PDF filename.
+          - name: source_page
+            description: One-based PDF page containing the market row.
+          - name: source_csv
+            description: Path identifying the loaded country_arrivals.csv file.
+          - name: loaded_at
+            description: Time-zone-aware timestamp recorded when staging loaded the row.
+
+      - name: tourism_monthly_summary
+        description: One validated national SLTDA summary per reporting year and month, with figures from both source tables.
+        columns:
+          - name: year
+            description: SLTDA reporting year.
+          - name: month
+            description: SLTDA reporting month from 1 to 12.
+          - name: arrivals_by_air
+            description: Current-month national arrivals by air from the detailed table.
+          - name: arrivals_by_sea
+            description: Current-month national arrivals by sea from the detailed table.
+          - name: total_arrivals
+            description: Current-month national total from the detailed table, reconciled against the separate monthly summary.
+          - name: previous_year_arrivals
+            description: National arrivals for the same month of the prior year from the detailed table, reconciled against the separate monthly summary.
+          - name: yoy_change_pct
+            description: Published national year-over-year percentage change for the month from the detailed table, when available.
+          - name: ytd_arrivals
+            description: Current-year national cumulative arrivals through the reporting month, when available.
+          - name: previous_year_ytd_arrivals
+            description: Prior-year national cumulative arrivals through the matching month, when available.
+          - name: ytd_change_pct
+            description: National year-over-year percentage change for the cumulative period, when available.
+          - name: ytd_derived_from_monthly
+            description: True when January uses the monthly fields as its cumulative fields.
+          - name: summary_total_arrivals
+            description: Current-month national arrivals published in the separate monthly summary table.
+          - name: summary_previous_year_arrivals
+            description: Matching prior-year monthly arrivals published in the separate monthly summary table.
+          - name: summary_yoy_change_pct
+            description: National monthly year-over-year percentage change published in the separate summary table, when available.
+          - name: source_file
+            description: Source SLTDA PDF filename.
+          - name: source_page
+            description: One-based PDF page of the detailed table's national total row.
+          - name: summary_source_page
+            description: One-based PDF page of the separate national monthly summary table.
+          - name: validation_status
+            description: Accepted quality report status, either PASS or WARNING.
+          - name: source_csv
+            description: Path identifying the loaded monthly_summary.csv file.
+          - name: loaded_at
+            description: Time-zone-aware timestamp recorded when staging loaded the row.
+
+      - name: bookings
+        description: One synthetic hotel reservation per booking ID.
+        columns:
+          - name: booking_id
+            description: Stable unique identifier for the synthetic booking.
+          - name: booking_date
+            description: Date the booking was made, on or before check-in.
+          - name: check_in_date
+            description: Scheduled arrival date, which determines the input partition month.
+          - name: check_out_date
+            description: Scheduled departure date, strictly after check-in.
+          - name: destination
+            description: Configured tourism destination for the simulated hotel.
+          - name: hotel_id
+            description: Stable identifier for the simulated hotel.
+          - name: country
+            description: Sampled country label or Unspecified when the simulated market has no individual country.
+          - name: room_type
+            description: Configured room category selected for the booking.
+          - name: booking_channel
+            description: Simulated channel used to make the booking.
+          - name: guests
+            description: Positive number of guests in the booking.
+          - name: rooms
+            description: Positive number of rooms reserved.
+          - name: nights
+            description: Positive number of nights between check-in and check-out.
+          - name: nightly_rate_usd
+            description: Positive simulated rate in USD per room per night.
+          - name: total_amount_usd
+            description: Simulated booking amount in USD, equal to nights multiplied by room count and nightly rate. Realized revenue uses completed, paid bookings.
+          - name: booking_status
+            description: Simulated reservation state of scheduled, confirmed, checked_in, completed, cancelled or no_show.
+          - name: payment_status
+            description: Corresponding simulated payment state of not_due, pending, paid or not_charged.
+          - name: is_synthetic
+            description: Always true for this generated dataset.
+          - name: source_file
+            description: Path identifying the loaded bookings.csv file for the check-in month.
+          - name: loaded_at
+            description: Time-zone-aware timestamp recorded when staging loaded the row.
+
+  - name: audit
+    schema: audit
+    description: Read-only lineage for validated tourism loads.
+    tables:
+      - name: data_quality_reports
+        description: Original quality report for each successfully loaded reporting month and run.
+        columns:
+          - name: run_id
+            description: Run that wrote the staged month and report in the same transaction.
+          - name: year
+            description: SLTDA reporting year.
+          - name: month
+            description: SLTDA reporting month.
+          - name: validation_status
+            description: Accepted quality report status of PASS or WARNING.
+          - name: source_file
+            description: Path identifying the original JSON quality report.
+          - name: source_sha256
+            description: SHA-256 digest of the original JSON quality report.
+          - name: document
+            description: Original quality report, including its issues and PDF locations.
+          - name: loaded_at
+            description: Timestamp shared with the staging rows loaded in the same transaction.

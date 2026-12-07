@@ -1,10 +1,16 @@
 .venv/
+.venv-dbt/
 .env
 __pycache__/
 *.pyc
 .pytest_cache/
 .pytest-tmp/
 .pytest-tmp-*/
+
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+dbt/.user.yml
 
 data/raw/*
 data/processed/*

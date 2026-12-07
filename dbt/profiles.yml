@@ -1,0 +1,12 @@
+tourism_intelligence:
+  target: local
+  outputs:
+    local:
+      type: postgres
+      host: "{{ env_var('DBT_HOST', '127.0.0.1') }}"
+      port: "{{ env_var('DBT_PORT', '5434') | int }}"
+      user: "{{ env_var('DBT_USER', 'tourism_app') }}"
+      dbname: "{{ env_var('DBT_DATABASE', 'tourism_dw') }}"
+      password: "{{ env_var('DBT_ENV_SECRET_PASSWORD') }}"
+      schema: silver
+      threads: 4

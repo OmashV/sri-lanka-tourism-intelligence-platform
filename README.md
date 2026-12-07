@@ -358,6 +358,95 @@ test.
 Exit `psql` with `\q`, then run `docker compose stop postgres` to stop the service
 and retain the volume.
 
+## Day 05 – dbt Core
+
+From the repository root in PowerShell, install dbt in a separate virtual
+environment. Use the project's main Python environment for the location export.
+
+```powershell
+python -m venv .venv-dbt
+.\.venv-dbt\Scripts\python.exe -m pip install -r requirements-dbt.txt
+.\.venv\Scripts\python.exe -m scripts.export_dbt_locations --check
+```
+
+If `config/locations.json` changes, regenerate the checked-in location seed
+with `.\.venv\Scripts\python.exe -m scripts.export_dbt_locations` and commit
+the CSV with the configuration change. The export reuses the weather location
+validator. dbt loads the seed into `silver.locations` during `dbt build`.
+
+With PostgreSQL running and the Day 04 staging load complete, set the connection
+variables and run the Day 05 build. `dbt/profiles.yml` supplies the four local
+defaults shown below and requires `DBT_ENV_SECRET_PASSWORD` from the current
+process environment. Enter your local password at the protected prompt.
+
+```powershell
+$env:DBT_HOST = '127.0.0.1'
+$env:DBT_PORT = '5434'
+$env:DBT_USER = 'tourism_app'
+$env:DBT_DATABASE = 'tourism_dw'
+
+try {
+    $env:DBT_ENV_SECRET_PASSWORD = [PSCredential]::new(
+        $env:DBT_USER, (Read-Host 'Local PostgreSQL password' -AsSecureString)
+    ).GetNetworkCredential().Password
+    .\.venv-dbt\Scripts\dbt.exe debug --project-dir .\dbt --profiles-dir .\dbt --target local
+    if ($LASTEXITCODE -ne 0) { throw 'dbt connection verification failed' }
+
+    .\.venv-dbt\Scripts\dbt.exe build --project-dir .\dbt --profiles-dir .\dbt --target local
+    if ($LASTEXITCODE -ne 0) { throw 'dbt build or data tests failed' }
+
+    .\.venv-dbt\Scripts\dbt.exe docs generate --project-dir .\dbt --profiles-dir .\dbt --target local
+    if ($LASTEXITCODE -ne 0) { throw 'dbt documentation generation failed' }
+} finally {
+    Remove-Item Env:DBT_ENV_SECRET_PASSWORD -ErrorAction SilentlyContinue
+}
+```
+
+`dbt debug` verifies the connection. For an offline project check, run `parse`
+in place of the three dbt commands above while the profile variables are set.
+`dbt build` loads the seed, creates the views and tables, and runs the data
+tests. `dbt docs generate` writes the catalog and model lineage to `dbt/target/`.
+
+### Models and metrics
+
+Silver views use the four Day 04 staging tables and link the national monthly
+summary to the original tourism quality report in `audit`. Gold tables contain
+dimensions, facts, and marts. The `local` target uses `silver` and `gold`.
+Additional dev or CI targets should have a distinct base schema per developer
+or CI run. A base of `dbt_dev` produces `dbt_dev_silver` and `dbt_dev_gold`.
+
+| Gold layer | Grain and use |
+| --- | --- |
+| Dimensions | One row per date, configured destination, normalized country, SLTDA market, or synthetic hotel. |
+| Weather fact | One observation per destination and date. |
+| Tourism fact | One SLTDA market per reporting month, using the first date of that month. Geographic `Others` retain their own market keys and share the `Unspecified` country member. |
+| Booking fact | One reservation, with separate booking, check-in, and check-out date keys. |
+| Tourism marts | One national row per month and one row per reporting year and country member. |
+| Booking and weather marts | Separate tables at month and destination grain. |
+
+- **Tourism.** YoY and YTD use validated monthly detail counts. YTD requires coverage from January through the reporting month. Published percentages and cumulative values remain available for comparison. SLTDA arrivals are national and supply no destination allocation.
+- **Bookings.** Realized revenue counts completed, paid reservations. ADR divides this revenue by completed room nights. All metrics for a reservation go to its check-in month, including stays crossing month boundaries. The results describe synthetic bookings only. National arrivals were simulation inputs, and the models contain no per-night allocation or occupancy measure.
+- **Weather.** Monthly averages and totals use valid daily measurements. Each measure has a separate count, and an all-missing measure stays null.
+
+### Verify the 2025 build
+
+The dbt tests cover keys, fact grains, relationships, unit handling, source
+reconciliation, missing data, and booking and revenue rules. Published tourism
+rate and YTD discrepancies remain visible for review. After building `local`,
+pipe [the read-only verification SQL](sql/verification/day05_dimensional_model.sql)
+to the Compose container from the repository root.
+
+```powershell
+Get-Content -Raw .\sql\verification\day05_dimensional_model.sql |
+    docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U tourism_app -d tourism_dw
+```
+
+The queries compare the 2025 source and Gold results and list the 24 reviewed
+warnings and eight year-end market YTD discrepancies. The 2025 references
+belong to that load. See the [dimensional model](docs/dimensional_model.md) for
+keys and lineage and the [tourism audit](docs/tourism_data_quality_audit.md) for
+the source limitations and supporting evidence.
+
 ## Tests
 
 ```sh
