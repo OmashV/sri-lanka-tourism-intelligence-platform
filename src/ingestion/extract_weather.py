@@ -271,6 +271,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--end-date", type=parse_date, default="2025-12-31",
         help="last day, inclusive (default: %(default)s)",
     )
+    parser.add_argument("--output-dir", type=Path, default=OUTPUT_DIR,
+                        help="weather partition root (defaults to data/raw/weather)")
     args = parser.parse_args(argv)
     if args.start_date > args.end_date:
         parser.error("--start-date must be on or before --end-date")
@@ -283,7 +285,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
 
     with create_session() as session:
-        failures = run_ingestion(session, locations, args.start_date, args.end_date, OUTPUT_DIR)
+        failures = run_ingestion(session, locations, args.start_date, args.end_date, args.output_dir)
     return 1 if failures else 0
 
 

@@ -23,15 +23,14 @@ import pandas as pd
 
 if __package__:
     from .extract_tourism import partition_lock, retry_permission
-    from .tourism_paths import PROJECT_ROOT, resolve_tourism_output_dir
+    from .tourism_paths import LEGACY_TOURISM_DIR, PROJECT_ROOT, resolve_tourism_output_dir
 else:
     from extract_tourism import partition_lock, retry_permission
-    from tourism_paths import PROJECT_ROOT, resolve_tourism_output_dir
+    from tourism_paths import LEGACY_TOURISM_DIR, PROJECT_ROOT, resolve_tourism_output_dir
 
 LOCATIONS_FILE = PROJECT_ROOT / "config" / "locations.json"
 CONFIG_FILE = PROJECT_ROOT / "config" / "booking_simulation.json"
 OUTPUT_DIR = PROJECT_ROOT / "data" / "raw" / "bookings"
-LEGACY_TOURISM_DIR = PROJECT_ROOT / "data" / "processed" / "tourism"
 LOGGER = logging.getLogger(__name__)
 MONTHS = range(1, 13)
 HOTELS_PER_DESTINATION = 5

@@ -447,6 +447,137 @@ belong to that load. See the [dimensional model](docs/dimensional_model.md) for
 keys and lineage and the [tourism audit](docs/tourism_data_quality_audit.md) for
 the source limitations and supporting evidence.
 
+## Day 06 – Local Airflow
+
+Day 06 adds Airflow 3.4.0 with Python 3.12 and `LocalExecutor` to the existing
+Compose project. It uses a separate PostgreSQL service and volume for Airflow
+metadata. The API server, scheduler, and DAG processor start after metadata
+migration. The scheduler and its task processes reach the warehouse at
+`postgres:5432` over the Compose network. The Windows connection still uses
+the warehouse host port `5434` by default.
+
+### Build, initialize, and start
+
+From the repository root in normal Windows PowerShell with Docker Desktop
+running, keep the existing warehouse `.env` and use the same Compose project
+name as Day 04. If you previously specified a name with `-p`, add that same
+option to `$airflowCompose` below. The repository uses modern Docker Compose v2.
+
+```powershell
+.\airflow\scripts\Set-AirflowEnvironment.ps1
+$airflowCompose = @('--env-file', '.env', '-f', 'compose.yaml', '-f', 'compose.airflow.yaml')
+
+docker compose @airflowCompose config --quiet
+if ($LASTEXITCODE -ne 0) { throw 'Airflow Compose validation failed' }
+
+docker compose @airflowCompose build airflow-init
+if ($LASTEXITCODE -ne 0) { throw 'Airflow image build failed' }
+
+docker compose @airflowCompose up -d --no-build --wait airflow-api-server airflow-scheduler airflow-dag-processor
+if ($LASTEXITCODE -ne 0) { throw 'Airflow did not become healthy' }
+
+docker compose @airflowCompose ps -a postgres airflow-metadata airflow-init airflow-api-server airflow-scheduler airflow-dag-processor
+```
+
+The `up` command starts `airflow-metadata` and runs `airflow-init` before the
+Airflow services come up. The migration is idempotent and targets the Airflow
+database. `airflow-init` should exit with code `0`. The other Airflow services
+should show `healthy`. The command leaves the warehouse service out of the
+startup dependency graph. To run just the metadata initialization again, use
+`docker compose @airflowCompose run --rm airflow-init`.
+
+The PowerShell helper uses Windows DPAPI to store the Airflow metadata
+password, JWT signing secret, API secret, and Fernet key in the ignored
+`.airflow-local/secrets.json` file. Keep that file with the metadata volume and
+rerun the helper from the same Windows account in each PowerShell session that
+uses this Compose overlay. The helper loads these secrets into the current
+process environment. If PowerShell restricts script files, open the helper,
+review its contents, and paste the block into the interactive PowerShell
+prompt from the repository root. Then continue with `$airflowCompose` above.
+Compose supplies warehouse credentials to the scheduler from the existing
+`.env`. Use `config --quiet` to validate without printing the expanded
+configuration.
+
+The image builds separate pipeline and dbt virtual environments under
+`/opt/tourism/venvs`. The scheduler mounts `data/raw` and
+`data/processed/tourism_v2` read-only. Airflow logs and dbt artifacts have named
+volumes, and `/tmp` is writable inside the container. Rebuild the image after
+changing the baked-in DAGs, project code, or dependencies.
+
+### Sign in and run the smoke test
+
+Airflow uses SimpleAuthManager for local development. Open the UI and sign in
+as `admin`. [Local Airflow UI](http://127.0.0.1:8082)
+
+Retrieve the generated password in a private PowerShell window when you need
+it. The initializer saves it in a restricted file on the Airflow auth volume.
+This command prints the password to your local terminal.
+
+```powershell
+$airflowLogin = docker compose @airflowCompose exec -T airflow-api-server cat /opt/airflow/auth/private/passwords.json | ConvertFrom-Json
+$airflowLogin.admin
+Remove-Variable airflowLogin
+```
+
+In the UI, unpause `tourism_infrastructure_smoke`, trigger it manually, and
+check that `verify_task_execution` succeeds. Its task log should contain
+`Tourism Airflow smoke test succeeded.` The DAG exercises parsing, scheduling,
+task execution, and logging and has no schedule.
+
+### Demonstrate retries and recovery
+
+`tourism_failure_demo` is a manual DAG with two log-only tasks. It uses only
+Airflow's own run state and task logs. To load the new DAG into the existing
+Airflow stack, rerun the image build and Airflow startup commands above.
+
+1. In the Airflow UI, open `tourism_failure_demo`, unpause it, and choose **Trigger**.
+   Leave `should_fail` off. In **Grid**, both tasks should show `success`.
+2. Trigger a new run with `should_fail` on. Watch `demonstrate_failure` go to
+   `up_for_retry`. Airflow retries it once after a 15-second delay. Open its
+   **Logs** to see the intentional error in both attempts, even if the retry
+   state has already passed.
+3. After the second attempt, `demonstrate_failure` should show `failed` and
+   `confirm_success` should show `upstream_failed`. The dependent task never ran.
+4. Trigger a fresh run with `should_fail` off. Both tasks should succeed again.
+   The failed run stays in the grid so you can compare the outcomes.
+
+### Replay or refresh the warehouse snapshot
+
+After rebuilding the Airflow image and confirming the warehouse is running,
+unpause `tourism_snapshot_pipeline` in the UI and trigger it manually. The
+defaults are reporting year `2025`, `mode=replay`, and `force=false`. All three input checks
+must pass before the loaders can write. A successful load of all three datasets
+allows dbt to build and test its models, then a read-only check reconciles
+the selected year.
+
+Choose `mode=refresh` to fetch weather from Open-Meteo and rebuild tourism and
+synthetic booking snapshots in a per-run Docker volume directory. Supply all
+12 official SLTDA PDFs in `data/raw/tourism/year=YYYY/month=MM/arrivals.pdf`
+before triggering. The project stages those files locally and fails if any are
+missing. The Windows dataset mounts remain read-only in both modes.
+See the [Airflow orchestration guide](docs/airflow_orchestration.md) for the
+task graph, CLI triggering, isolated tests and recovery.
+
+### Check connections and stop Airflow
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8082/api/v2/monitor/health | ConvertTo-Json -Depth 4
+docker compose @airflowCompose exec -T airflow-scheduler /opt/tourism/venvs/pipeline/bin/python -m src.database.check_connection
+docker compose @airflowCompose exec -T airflow-scheduler /opt/tourism/venvs/dbt/bin/dbt debug --project-dir /opt/tourism/dbt --profiles-dir /opt/tourism/dbt --target local
+```
+
+Both connection checks target the existing warehouse and leave its staged and
+Gold data intact. The Python check runs `SELECT 1` and `dbt debug` verifies the
+configured adapter connection. Check the status fields in the Airflow health
+response for metadata, scheduler, and DAG processor health.
+
+Stop only the Airflow services and keep all named volumes.
+
+```powershell
+docker compose @airflowCompose stop airflow-scheduler airflow-dag-processor airflow-api-server airflow-init airflow-metadata
+Remove-Item Env:AIRFLOW_METADATA_PASSWORD, Env:AIRFLOW_LOCAL_JWT_SECRET, Env:AIRFLOW_LOCAL_API_SECRET, Env:AIRFLOW_LOCAL_FERNET_KEY -ErrorAction SilentlyContinue
+```
+
 ## Tests
 
 ```sh

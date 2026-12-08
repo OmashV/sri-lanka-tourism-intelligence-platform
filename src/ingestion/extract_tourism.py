@@ -24,9 +24,9 @@ from pdfplumber.page import Page
 from pdfplumber.table import Table
 
 if __package__:
-    from .tourism_paths import DEFAULT_TOURISM_OUTPUT_DIR, PROJECT_ROOT, resolve_tourism_output_dir
+    from .tourism_paths import DEFAULT_TOURISM_OUTPUT_DIR, LEGACY_TOURISM_DIR, PROJECT_ROOT, resolve_tourism_output_dir
 else:
-    from tourism_paths import DEFAULT_TOURISM_OUTPUT_DIR, PROJECT_ROOT, resolve_tourism_output_dir
+    from tourism_paths import DEFAULT_TOURISM_OUTPUT_DIR, LEGACY_TOURISM_DIR, PROJECT_ROOT, resolve_tourism_output_dir
 
 RAW_DIR = PROJECT_ROOT / "data" / "raw" / "tourism"
 LOGGER = logging.getLogger(__name__)
@@ -893,16 +893,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--year", required=True, type=int, help="reporting year (YYYY)")
     parser.add_argument("--month", type=int, choices=range(1, 13), help="optional reporting month (MM)")
+    parser.add_argument("--raw-dir", type=Path, default=RAW_DIR, help="root containing the original partitioned PDFs")
     parser.add_argument("--output-dir", type=Path, metavar="PATH",
                         help=f"output directory (default: {DEFAULT_TOURISM_OUTPUT_DIR.as_posix()})")
     args = parser.parse_args(argv)
     if not 1000 <= args.year <= 9999:
         parser.error("--year must be a four-digit year")
     output_dir = resolve_tourism_output_dir(args.output_dir)
+    if any(Path(os.path.abspath(path)).is_relative_to(LEGACY_TOURISM_DIR) for path in (args.raw_dir, output_dir)):
+        parser.error("use a report and output root outside the legacy processed tourism directory")
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    partitions = discover_reports(RAW_DIR, args.year, args.month, output_dir)
+    partitions = discover_reports(args.raw_dir.absolute(), args.year, args.month, output_dir)
     if not partitions:
-        log_event(logging.ERROR, "tourism_reports_not_found", year=args.year, path=str(RAW_DIR))
+        log_event(logging.ERROR, "tourism_reports_not_found", year=args.year, path=str(args.raw_dir))
         return 1
     failed = False
     for partition in partitions:

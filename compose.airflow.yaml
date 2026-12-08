@@ -1,0 +1,133 @@
+# Use with compose.yaml so the scheduler can reach the existing warehouse.
+x-airflow-env: &airflow-env
+  AIRFLOW__CORE__EXECUTOR: LocalExecutor
+  AIRFLOW__CORE__PARALLELISM: '4'
+  AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+  AIRFLOW__CORE__DAG_RUN_CONF_OVERRIDES_PARAMS: 'true'
+  AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-api-server:8080/execution/
+  AIRFLOW__CORE__AUTH_MANAGER: airflow.api_fastapi.auth.managers.simple.simple_auth_manager.SimpleAuthManager
+  AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: admin:admin
+  AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: 'false'
+  AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE: /opt/airflow/auth/private/passwords.json
+  AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_LOCAL_FERNET_KEY:?Run airflow/scripts/Set-AirflowEnvironment.ps1}
+  AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_LOCAL_JWT_SECRET:?Run airflow/scripts/Set-AirflowEnvironment.ps1}
+  AIRFLOW__API__SECRET_KEY: ${AIRFLOW_LOCAL_API_SECRET:?Run airflow/scripts/Set-AirflowEnvironment.ps1}
+  AIRFLOW__API__BASE_URL: http://127.0.0.1:8082
+  AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_METADATA_PASSWORD:?Run airflow/scripts/Set-AirflowEnvironment.ps1}@airflow-metadata:5432/airflow
+
+x-airflow-service: &airflow-service
+  image: tourism-airflow:3.4.0-python3.12
+  build:
+    context: .
+    dockerfile: airflow/Dockerfile
+  environment: *airflow-env
+  restart: unless-stopped
+
+x-airflow-health: &airflow-health
+  interval: 15s
+  timeout: 10s
+  retries: 5
+  start_period: 40s
+
+services:
+  airflow-metadata:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: airflow
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: ${AIRFLOW_METADATA_PASSWORD:?Run airflow/scripts/Set-AirflowEnvironment.ps1}
+    volumes:
+      - airflow_metadata_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, airflow, -d, airflow]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  airflow-init:
+    <<: *airflow-service
+    restart: 'no'
+    depends_on:
+      airflow-metadata:
+        condition: service_healthy
+    command: [bash, -ec, 'airflow db migrate && python /opt/airflow/scripts/init_auth.py']
+    volumes:
+      - airflow_auth:/opt/airflow/auth
+
+  airflow-api-server:
+    <<: *airflow-service
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    command: [api-server, --host, 0.0.0.0, --port, '8080', --workers, '1']
+    ports:
+      - '127.0.0.1:8082:8080'
+    volumes:
+      - airflow_logs:/opt/airflow/logs
+      - airflow_auth:/opt/airflow/auth
+    healthcheck:
+      <<: *airflow-health
+      test: [CMD, curl, --fail, --silent, --show-error, --max-time, '5', 'http://127.0.0.1:8080/api/v2/monitor/health']
+
+  airflow-scheduler:
+    <<: *airflow-service
+    depends_on:
+      airflow-api-server:
+        condition: service_healthy
+    command: [scheduler]
+    environment:
+      <<: *airflow-env
+      POSTGRES_DB: ${POSTGRES_DB:-tourism_dw}
+      POSTGRES_USER: ${POSTGRES_USER:-tourism_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      DB_HOST: postgres
+      DB_PORT: '5432'
+      DBT_HOST: postgres
+      DBT_PORT: '5432'
+      DBT_DATABASE: ${POSTGRES_DB:-tourism_dw}
+      DBT_USER: ${POSTGRES_USER:-tourism_app}
+      DBT_ENV_SECRET_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      DBT_TARGET_PATH: /opt/tourism/artifacts/dbt/target
+      DBT_LOG_PATH: /opt/tourism/artifacts/dbt/logs
+      DBT_SEND_ANONYMOUS_USAGE_STATS: 'false'
+      TMPDIR: /tmp
+    volumes:
+      - airflow_logs:/opt/airflow/logs
+      - airflow_dbt_artifacts:/opt/tourism/artifacts
+      - airflow_refresh_data:/opt/tourism/refresh
+      - type: bind
+        source: ./data/raw
+        target: /opt/tourism/data/raw
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./data/processed/tourism_v2
+        target: /opt/tourism/data/processed/tourism_v2
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      <<: *airflow-health
+      test: [CMD, airflow, jobs, check, --job-type, SchedulerJob, --local]
+
+  airflow-dag-processor:
+    <<: *airflow-service
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    command: [dag-processor]
+    volumes:
+      - airflow_logs:/opt/airflow/logs
+    healthcheck:
+      <<: *airflow-health
+      test: [CMD, airflow, jobs, check, --job-type, DagProcessorJob, --local]
+
+volumes:
+  airflow_metadata_data:
+  airflow_logs:
+  airflow_auth:
+  airflow_dbt_artifacts:
+  airflow_refresh_data:

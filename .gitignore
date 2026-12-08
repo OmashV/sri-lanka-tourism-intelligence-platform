@@ -1,6 +1,9 @@
 .venv/
 .venv-dbt/
 .env
+.env.*
+!.env.example
+.airflow-local/
 __pycache__/
 *.pyc
 .pytest_cache/
