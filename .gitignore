@@ -20,3 +20,13 @@ data/processed/*
 
 !data/raw/.gitkeep
 !data/processed/.gitkeep
+
+# Power BI Desktop local state and private recovery evidence.
+dashboards/powerbi/**/.pbi/
+dashboards/powerbi/**/credentials.*
+dashboards/powerbi/**/*.abf
+dashboards/powerbi/**/*.trc
+dashboards/powerbi/**/*.sqlitedb*
+AnalysisServicesWorkspace_*/
+PowerBI-Recovery-*/
+PowerBI-Blank-PBIP-Backup-*/
