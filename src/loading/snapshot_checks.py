@@ -17,7 +17,6 @@ from .common import InvalidSource
 from .load_data import DISCOVERY
 from .load_tourism import require_tourism_path
 
-
 LOGGER = logging.getLogger(__name__)
 VERIFICATION_SQL = PROJECT_ROOT / "sql/verification/airflow_snapshot.sql"
 MONTHS = range(1, 13)
@@ -35,12 +34,17 @@ def validate_snapshot(dataset: str, year: int, locations: set[str], source_dir: 
         require_tourism_path(source_dir)
         jobs = DISCOVERY[dataset](year, root=source_dir.absolute())
     if dataset == "weather":
-        expected = {f"location={location}/year={year:04d}/month={month:02d}": calendar.monthrange(year, month)[1]
-                    for location in locations for month in MONTHS}
+        expected = {
+            f"location={location}/year={year:04d}/month={month:02d}": calendar.monthrange(year, month)[1]
+            for location in locations
+            for month in MONTHS
+        }
         actual = {job.key for job in jobs}
         if actual != expected.keys():
-            raise InvalidSource(f"Weather coverage mismatch. Missing: {sorted(expected.keys() - actual)}. "
-                                f"Unexpected: {sorted(actual - expected.keys())}.")
+            raise InvalidSource(
+                f"Weather coverage mismatch. Missing: {sorted(expected.keys() - actual)}. "
+                f"Unexpected: {sorted(actual - expected.keys())}."
+            )
 
     records = 0
     warnings = 0
@@ -61,15 +65,27 @@ def validate_snapshot(dataset: str, year: int, locations: set[str], source_dir: 
                     LOGGER.warning("Reviewed tourism warnings preserved for %s (issues=%s)", job.key, count)
             else:
                 report = snapshot.document.source.json_object()
-                if {int(month["month"]) for month in report["monthly"]} != set(MONTHS) or snapshot.records == 0:
-                    raise InvalidSource("Expected booking files for all 12 months and a positive annual record count.")
+                if {int(month["month"]) for month in report["monthly"]} != set(
+                    MONTHS
+                ) or snapshot.records == 0:
+                    raise InvalidSource(
+                        "Expected booking files for all 12 months and a positive annual record count."
+                    )
                 if any(hotel["destination"] not in locations for hotel in report["hotels"]):
-                    raise InvalidSource("A booking hotel uses a destination outside the location configuration.")
+                    raise InvalidSource(
+                        "A booking hotel uses a destination outside the location configuration."
+                    )
             records += snapshot.records
         except ValueError as error:
             raise InvalidSource(f"{job.key}: {error}") from error
-    LOGGER.info("Snapshot validated dataset=%s year=%s partitions=%s rows=%s warnings=%s",
-                dataset, year, len(jobs), records, warnings)
+    LOGGER.info(
+        "Snapshot validated dataset=%s year=%s partitions=%s rows=%s warnings=%s",
+        dataset,
+        year,
+        len(jobs),
+        records,
+        warnings,
+    )
 
 
 def verify_warehouse(year: int, locations: set[str], *, frozen_reference: bool = True) -> None:
@@ -79,23 +95,42 @@ def verify_warehouse(year: int, locations: set[str], *, frozen_reference: bool =
     try:
         with engine.begin() as connection:
             connection.exec_driver_sql("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-            checks = connection.execute(query, {
-                "year": year, "first_day": date(year, 1, 1), "last_day": date(year, 12, 31),
-                "location_ids": sorted(locations), "location_count": len(locations),
-                "weather_count": len(locations) * (365 + calendar.isleap(year)),
-                "check_reference": frozen_reference and year == 2025,
-            }).mappings().all()
+            checks = (
+                connection.execute(
+                    query,
+                    {
+                        "year": year,
+                        "first_day": date(year, 1, 1),
+                        "last_day": date(year, 12, 31),
+                        "location_ids": sorted(locations),
+                        "location_count": len(locations),
+                        "weather_count": len(locations) * (365 + calendar.isleap(year)),
+                        "check_reference": frozen_reference and year == 2025,
+                    },
+                )
+                .mappings()
+                .all()
+            )
     finally:
         engine.dispose()
 
     failures = []
     for check in checks:
-        LOGGER.info("Warehouse check year=%s metric=%s staged=%s gold=%s expected=%s passed=%s",
-                    year, check["metric"], check["staged"], check["gold"], check["expected"], check["passed"])
+        LOGGER.info(
+            "Warehouse check year=%s metric=%s staged=%s gold=%s expected=%s passed=%s",
+            year,
+            check["metric"],
+            check["staged"],
+            check["gold"],
+            check["expected"],
+            check["passed"],
+        )
         if not check["passed"]:
             failures.append(check["metric"])
     if not checks or failures:
-        raise InvalidSource(f"Warehouse reconciliation failed for {year}. Failed checks: {', '.join(failures) or 'no results'}.")
+        raise InvalidSource(
+            f"Warehouse reconciliation failed for {year}. Failed checks: {', '.join(failures) or 'no results'}."
+        )
 
 
 def main() -> int:
@@ -103,11 +138,15 @@ def main() -> int:
     parser.add_argument("check", choices=("weather", "tourism", "bookings", "verify"))
     parser.add_argument("year", type=int)
     parser.add_argument("--source-dir", type=Path, help="override the partition root for a dataset check")
-    parser.add_argument("--dynamic-only", action="store_true", help="verify without the frozen 2025 replay totals")
+    parser.add_argument(
+        "--dynamic-only", action="store_true", help="verify without the frozen 2025 replay totals"
+    )
     args = parser.parse_args()
     if not 1000 <= args.year <= 9998:
         parser.error("use a reporting year between 1000 and 9998")
-    if (args.check == "verify" and args.source_dir is not None) or (args.check != "verify" and args.dynamic_only):
+    if (args.check == "verify" and args.source_dir is not None) or (
+        args.check != "verify" and args.dynamic_only
+    ):
         parser.error("use --source-dir for dataset checks or --dynamic-only for warehouse verification")
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     try:
@@ -117,10 +156,14 @@ def main() -> int:
         else:
             validate_snapshot(args.check, args.year, locations, args.source_dir)
     except OperationalError:
-        LOGGER.error("Warehouse connection or transaction failed. Check that PostgreSQL is healthy and credentials are current.")
+        LOGGER.error(
+            "Warehouse connection or transaction failed. Check that PostgreSQL is healthy and credentials are current."
+        )
         return 1
     except SQLAlchemyError:
-        LOGGER.error("Warehouse verification query failed. Check staging and Gold schemas and read permissions.")
+        LOGGER.error(
+            "Warehouse verification query failed. Check staging and Gold schemas and read permissions."
+        )
         return 2
     except (OSError, ValueError) as error:
         LOGGER.error("Check %s failed for year %s. %s", args.check, args.year, error)

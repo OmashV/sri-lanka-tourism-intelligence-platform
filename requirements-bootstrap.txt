@@ -1,0 +1,2 @@
+# Install first in newly created Python 3.12 environments.
+pip==26.2.2

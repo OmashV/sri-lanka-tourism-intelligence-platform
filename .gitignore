@@ -1,6 +1,11 @@
 .venv/
 .venv-dbt/
 .venv-storage/
+.venv-quality/
+.quality/
+.coverage
+.coverage.*
+.ruff_cache/
 .env
 .env.*
 !.env.example

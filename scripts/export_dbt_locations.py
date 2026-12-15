@@ -6,7 +6,6 @@ from io import StringIO
 
 from src.ingestion.extract_weather import LOCATIONS_FILE, PROJECT_ROOT, load_locations
 
-
 SEED_FILE = PROJECT_ROOT / "dbt" / "seeds" / "locations.csv"
 
 

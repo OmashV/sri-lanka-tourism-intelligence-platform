@@ -41,15 +41,18 @@ def daily_body(day: str, max_temperature: float | None = 31.0) -> bytes:
 
 
 @pytest.fixture
-def mocked_pipeline(
-    workspace_tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> tuple[Mock, Path]:
+def mocked_pipeline(workspace_tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Mock, Path]:
     """Point the CLI at temporary paths and replace its network session."""
     config = workspace_tmp_path / "locations.json"
-    config.write_text(json.dumps([
-        {"name": "colombo", "latitude": 6.9271, "longitude": 79.8612},
-        {"name": "kandy", "latitude": 7.2906, "longitude": 80.6337},
-    ]), encoding="utf-8")
+    config.write_text(
+        json.dumps(
+            [
+                {"name": "colombo", "latitude": 6.9271, "longitude": 79.8612},
+                {"name": "kandy", "latitude": 7.2906, "longitude": 80.6337},
+            ]
+        ),
+        encoding="utf-8",
+    )
     output_dir = workspace_tmp_path / "weather"
     session = Mock(spec=requests.Session)
     monkeypatch.setattr(weather, "LOCATIONS_FILE", config)
@@ -83,36 +86,42 @@ def test_retry_statuses_stop_after_three_retries(status: int):
         assert not retry.is_retry("POST", status)
 
 
-@pytest.mark.parametrize(("daily", "error"), [
-    (None, "response is missing the daily object"),
-    ({}, "daily.time must be an array"),
-    ({"time": ["2025-01-01"]}, "daily.time has 1 records, expected 2"),
-    ({"time": ["2025-01-01", "2025-01-03"]}, "daily.time must cover the requested range"),
-    ({"time": ["2025-01-01", "2025-01-01"]}, "daily.time must cover the requested range"),
-    ({"time": ["2025-01-02", "2025-01-01"]}, "daily.time must cover the requested range"),
-    ({"time": ["2025-01-01", "2025-01-02"]}, "daily.temperature_2m_max must be an array"),
-    (
-        {"time": ["2025-01-01", "2025-01-02"], "temperature_2m_max": [30.0]},
-        "daily.temperature_2m_max has 1 values, expected 2",
-    ),
-    (
-        {"time": ["2025-01-01", "2025-01-02"], "temperature_2m_max": [30.0, "N/A"]},
-        "non-numeric measurement on 2025-01-02",
-    ),
-])
+@pytest.mark.parametrize(
+    ("daily", "error"),
+    [
+        (None, "response is missing the daily object"),
+        ({}, "daily.time must be an array"),
+        ({"time": ["2025-01-01"]}, "daily.time has 1 records, expected 2"),
+        ({"time": ["2025-01-01", "2025-01-03"]}, "daily.time must cover the requested range"),
+        ({"time": ["2025-01-01", "2025-01-01"]}, "daily.time must cover the requested range"),
+        ({"time": ["2025-01-02", "2025-01-01"]}, "daily.time must cover the requested range"),
+        ({"time": ["2025-01-01", "2025-01-02"]}, "daily.temperature_2m_max must be an array"),
+        (
+            {"time": ["2025-01-01", "2025-01-02"], "temperature_2m_max": [30.0]},
+            "daily.temperature_2m_max has 1 values, expected 2",
+        ),
+        (
+            {"time": ["2025-01-01", "2025-01-02"], "temperature_2m_max": [30.0, "N/A"]},
+            "non-numeric measurement on 2025-01-02",
+        ),
+    ],
+)
 def test_rejects_invalid_daily_arrays(daily: object, error: str):
     payload = {} if daily is None else {"daily": daily}
     with pytest.raises(ValueError, match=error):
         weather.validate_weather(payload, date(2025, 1, 1), date(2025, 1, 2))
 
 
-@pytest.mark.parametrize("config", [
-    [],
-    [{"name": "../outside", "latitude": 6, "longitude": 79}],
-    [{"name": "colombo", "latitude": True, "longitude": 79}],
-    [{"name": "colombo", "latitude": 6, "longitude": 181}],
-    [{"name": "colombo", "latitude": 6, "longitude": 79}] * 2,
-])
+@pytest.mark.parametrize(
+    "config",
+    [
+        [],
+        [{"name": "../outside", "latitude": 6, "longitude": 79}],
+        [{"name": "colombo", "latitude": True, "longitude": 79}],
+        [{"name": "colombo", "latitude": 6, "longitude": 181}],
+        [{"name": "colombo", "latitude": 6, "longitude": 79}] * 2,
+    ],
+)
 def test_rejects_invalid_location_config(config: list, workspace_tmp_path: Path):
     path = workspace_tmp_path / "locations.json"
     path.write_text(json.dumps(config), encoding="utf-8")
@@ -120,11 +129,14 @@ def test_rejects_invalid_location_config(config: list, workspace_tmp_path: Path)
         weather.load_locations(path)
 
 
-@pytest.mark.parametrize("args", [
-    ["--start-date", "20250101"],
-    ["--end-date", "2025-02-29"],
-    ["--start-date", "2025-02-01", "--end-date", "2025-01-01"],
-])
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--start-date", "20250101"],
+        ["--end-date", "2025-02-29"],
+        ["--start-date", "2025-02-01", "--end-date", "2025-01-01"],
+    ],
+)
 def test_invalid_cli_args_exit_with_usage_error(args: list[str]):
     with pytest.raises(SystemExit) as exc:
         weather.main(args)
@@ -144,14 +156,18 @@ def test_cli_preserves_raw_bytes_and_overwrites_same_partition(
         assert weather.main(args) == 0
 
     assert session.get.call_count == 2
-    session.get.assert_any_call(weather.API_URL, params={
-        "latitude": 6.9271,
-        "longitude": 79.8612,
-        "start_date": day,
-        "end_date": day,
-        "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum",
-        "timezone": "Asia/Colombo",
-    }, timeout=30)
+    session.get.assert_any_call(
+        weather.API_URL,
+        params={
+            "latitude": 6.9271,
+            "longitude": 79.8612,
+            "start_date": day,
+            "end_date": day,
+            "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum",
+            "timezone": "Asia/Colombo",
+        },
+        timeout=30,
+    )
     partitions = [
         output_dir / f"location={name}" / "year=2025" / "month=01" / "weather.json"
         for name in ("colombo", "kandy")

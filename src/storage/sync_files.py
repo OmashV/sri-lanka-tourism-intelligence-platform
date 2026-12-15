@@ -15,8 +15,10 @@ from botocore.client import BaseClient
 from botocore.exceptions import ClientError
 
 from src.ingestion.extract_tourism import COUNTRY_CSV, QUALITY_MARKER, RAW_DIR, SUMMARY_CSV
-from src.ingestion.extract_weather import LOCATIONS_FILE, OUTPUT_DIR as WEATHER_ROOT, load_locations
-from src.ingestion.generate_bookings import CONFIG_FILE, OUTPUT_DIR as BOOKING_ROOT
+from src.ingestion.extract_weather import LOCATIONS_FILE, load_locations
+from src.ingestion.extract_weather import OUTPUT_DIR as WEATHER_ROOT
+from src.ingestion.generate_bookings import CONFIG_FILE
+from src.ingestion.generate_bookings import OUTPUT_DIR as BOOKING_ROOT
 from src.ingestion.tourism_paths import LEGACY_TOURISM_DIR, PROJECT_ROOT, resolve_tourism_output_dir
 from src.loading.common import InvalidSource, SourceFile, fingerprint
 from src.loading.load_bookings import read_bookings
@@ -75,8 +77,9 @@ def safe_source(path: Path) -> Path:
     return path
 
 
-def stream_hash(source: BinaryIO, destination: BinaryIO | None = None,
-                *, max_bytes: int | None = None) -> tuple[str, int]:
+def stream_hash(
+    source: BinaryIO, destination: BinaryIO | None = None, *, max_bytes: int | None = None
+) -> tuple[str, int]:
     checksum = sha256()
     size = 0
     while chunk := source.read(CHUNK_SIZE):
@@ -89,12 +92,34 @@ def stream_hash(source: BinaryIO, destination: BinaryIO | None = None,
     return checksum.hexdigest(), size
 
 
-def local_object(file: Path, dataset: str, bucket: str, path: str, format: str, lineage: str,
-                 *, rows: int | None, synthetic: bool) -> LocalObject:
+def local_object(
+    file: Path,
+    dataset: str,
+    bucket: str,
+    path: str,
+    format: str,
+    lineage: str,
+    *,
+    rows: int | None,
+    synthetic: bool,
+) -> LocalObject:
     with file.open("rb") as source:
         checksum, size = stream_hash(source)
-    return LocalObject(file, Entry(dataset, bucket, path, content_key(dataset, path, checksum),
-                                   checksum, size, rows, format, lineage, synthetic))
+    return LocalObject(
+        file,
+        Entry(
+            dataset,
+            bucket,
+            path,
+            content_key(dataset, path, checksum),
+            checksum,
+            size,
+            rows,
+            format,
+            lineage,
+            synthetic,
+        ),
+    )
 
 
 def source_inventory(year: int, locations: tuple[str, ...]) -> dict[str, set[str]]:
@@ -102,8 +127,9 @@ def source_inventory(year: int, locations: tuple[str, ...]) -> dict[str, set[str
     months = [f"{period}/month={month:02d}" for month in MONTHS]
     return {
         "sltda_pdfs": {f"{month}/arrivals.pdf" for month in months},
-        "open_meteo_weather": {f"location={location}/{month}/weather.json"
-                              for location in locations for month in months},
+        "open_meteo_weather": {
+            f"location={location}/{month}/weather.json" for location in locations for month in months
+        },
         "booking_source": {f"{month}/bookings.csv" for month in months},
         "booking_metadata": {f"{period}/dataset_metadata.json"},
         "tourism_detail_csv": {f"{month}/{COUNTRY_CSV}" for month in months},
@@ -112,9 +138,13 @@ def source_inventory(year: int, locations: tuple[str, ...]) -> dict[str, set[str
     }
 
 
-def stage_sources(year: int, destination: Path, buckets: tuple[str, str, str], paths: SourcePaths = SourcePaths()):
+def stage_sources(
+    year: int, destination: Path, buckets: tuple[str, str, str], paths: SourcePaths = SourcePaths()
+):
     """Stage exact validated bytes and record the audit fingerprints for the warehouse."""
-    raw_pdfs, weather, bookings, tourism = map(safe_source, (paths.pdfs, paths.weather, paths.bookings, paths.tourism))
+    raw_pdfs, weather, bookings, tourism = map(
+        safe_source, (paths.pdfs, paths.weather, paths.bookings, paths.tourism)
+    )
     locations = tuple(sorted(location.name for location in load_locations(safe_source(paths.locations))))
     approvals = safe_source(paths.approvals)
     entries: list[LocalObject] = []
@@ -122,8 +152,9 @@ def stage_sources(year: int, destination: Path, buckets: tuple[str, str, str], p
     audit: dict[tuple[str, str], tuple[str, int]] = {}
     period = f"year={year:04d}"
 
-    def stage(dataset: str, root: Path, file: Path, rows: int | None = None,
-              validated: SourceFile | None = None) -> Path:
+    def stage(
+        dataset: str, root: Path, file: Path, rows: int | None = None, validated: SourceFile | None = None
+    ) -> Path:
         path = object_key(file.relative_to(root).as_posix())
         tier, format, synthetic = SOURCE_DATASETS[dataset]
         saved = destination / dataset / path
@@ -140,9 +171,23 @@ def stage_sources(year: int, destination: Path, buckets: tuple[str, str, str], p
             columns = {"columns": next(csv.reader(validated.text.splitlines()))}
             if schemas.setdefault(dataset, columns) != columns:
                 raise InvalidSource(f"CSV header differs within {dataset}.")
-        lineage = f"path:{file.relative_to(PROJECT_ROOT).as_posix()}" if file.is_relative_to(PROJECT_ROOT) else f"partition:{path}"
-        entry = Entry(dataset, buckets[tier], path, content_key(dataset, path, checksum), checksum,
-                      size, rows, format, lineage, synthetic)
+        lineage = (
+            f"path:{file.relative_to(PROJECT_ROOT).as_posix()}"
+            if file.is_relative_to(PROJECT_ROOT)
+            else f"partition:{path}"
+        )
+        entry = Entry(
+            dataset,
+            buckets[tier],
+            path,
+            content_key(dataset, path, checksum),
+            checksum,
+            size,
+            rows,
+            format,
+            lineage,
+            synthetic,
+        )
         entries.append(LocalObject(saved, entry))
         return saved
 
@@ -153,7 +198,9 @@ def stage_sources(year: int, destination: Path, buckets: tuple[str, str, str], p
         snapshot = job.prepare()
         detail, summary, report = snapshot.sources
         pdf = safe_source(raw_pdfs / job.key / "arrivals.pdf")
-        expected_lineage = pdf.relative_to(PROJECT_ROOT).as_posix() if pdf.is_relative_to(PROJECT_ROOT) else pdf.as_posix()
+        expected_lineage = (
+            pdf.relative_to(PROJECT_ROOT).as_posix() if pdf.is_relative_to(PROJECT_ROOT) else pdf.as_posix()
+        )
         quality = report.json_object()
         if quality["source_file"] != expected_lineage:
             raise InvalidSource(f"PDF lineage does not match the validated report for {job.key}.")
@@ -176,7 +223,8 @@ def stage_sources(year: int, destination: Path, buckets: tuple[str, str, str], p
             snapshot = read_weather(file, location, year)
             if snapshot.records != monthrange(year, month)[1] or any(
                 row[field].strip().lower() not in units
-                for row in snapshot.batches[0].rows for field, units in WEATHER_UNITS.items()
+                for row in snapshot.batches[0].rows
+                for field, units in WEATHER_UNITS.items()
             ):
                 raise InvalidSource(f"Incomplete weather month or unsupported units in {partition}.")
             stage("open_meteo_weather", weather, file, snapshot.records, snapshot.sources[0])
@@ -194,7 +242,9 @@ def stage_sources(year: int, destination: Path, buckets: tuple[str, str, str], p
     report, *partitions = snapshot.sources
     metadata = report.json_object()
     if not snapshot.records or {int(item["month"]) for item in metadata["monthly"]} != set(MONTHS):
-        raise InvalidSource("Expected synthetic booking files for all twelve months and a positive row count.")
+        raise InvalidSource(
+            "Expected synthetic booking files for all twelve months and a positive row count."
+        )
     if any(hotel["destination"] not in locations for hotel in metadata["hotels"]):
         raise InvalidSource("Booking metadata includes a destination outside the configured locations.")
     stage("booking_metadata", bookings, marker, validated=report)
@@ -224,11 +274,19 @@ def sync_object(client: BaseClient, item: LocalObject) -> bool:
         return False
     with item.file.open("rb") as source:
         try:
-            client.put_object(Bucket=entry.bucket, Key=entry.key, Body=source, ContentLength=entry.size,
-                              ContentType=FORMATS[entry.format], Metadata={"sha256": entry.sha256},
-                              IfNoneMatch="*")
+            client.put_object(
+                Bucket=entry.bucket,
+                Key=entry.key,
+                Body=source,
+                ContentLength=entry.size,
+                ContentType=FORMATS[entry.format],
+                Metadata={"sha256": entry.sha256},
+                IfNoneMatch="*",
+            )
         except ClientError as error:
-            if error.response["Error"]["Code"] not in {"412", "PreconditionFailed"} or not already_uploaded(client, entry):
+            if error.response["Error"]["Code"] not in {"412", "PreconditionFailed"} or not already_uploaded(
+                client, entry
+            ):
                 raise
             return False
     return True

@@ -5,7 +5,6 @@ from datetime import datetime, timedelta, timezone
 
 from airflow.sdk import Param, dag, get_current_context, task
 
-
 LOGGER = logging.getLogger(__name__)
 
 
@@ -17,7 +16,9 @@ LOGGER = logging.getLogger(__name__)
     max_active_runs=1,
     is_paused_upon_creation=True,
     params={
-        "should_fail": Param(False, type="boolean", description="Fail both attempts to show retry and propagation."),
+        "should_fail": Param(
+            False, type="boolean", description="Fail both attempts to show retry and propagation."
+        ),
     },
     tags=["demo"],
 )
@@ -25,7 +26,9 @@ def failure_demo():
     @task(retries=1, retry_delay=timedelta(seconds=15), do_xcom_push=False)
     def demonstrate_failure():
         if get_current_context()["params"]["should_fail"]:
-            raise RuntimeError("Intentional demonstration failure. No source data or warehouse work was performed.")
+            raise RuntimeError(
+                "Intentional demonstration failure. No source data or warehouse work was performed."
+            )
         LOGGER.info("The demonstration task succeeded.")
 
     @task(trigger_rule="all_success", do_xcom_push=False)

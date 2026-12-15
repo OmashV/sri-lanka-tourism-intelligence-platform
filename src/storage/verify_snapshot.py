@@ -14,7 +14,12 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from .config import load_config
 from .export_parquet import (
-    REFERENCE_2025, RELATIONS, arrow_description, numeric_metrics_match, reconcile_warehouse, warehouse_snapshot,
+    REFERENCE_2025,
+    RELATIONS,
+    arrow_description,
+    numeric_metrics_match,
+    reconcile_warehouse,
+    warehouse_snapshot,
 )
 from .manifest import Entry, read_manifest
 from .s3_client import create_s3_client
@@ -83,11 +88,19 @@ def check_parquet(file, entry: Entry, schema: dict, metrics: dict) -> None:
                 context.prec = 100
                 total = Decimal(0)
                 for batch in parquet.iter_batches(columns=columns):
-                    if synthetic and any(flag is not True for flag in batch.column("is_synthetic").to_pylist()):
+                    if synthetic and any(
+                        flag is not True for flag in batch.column("is_synthetic").to_pylist()
+                    ):
                         raise ValueError(f"Synthetic designation missing in {entry.dataset}.")
                     if measure:
-                        total += sum((Decimal(value) for value in batch.column(measure[0]).to_pylist()
-                                      if value is not None), start=Decimal(0))
+                        total += sum(
+                            (
+                                Decimal(value)
+                                for value in batch.column(measure[0]).to_pylist()
+                                if value is not None
+                            ),
+                            start=Decimal(0),
+                        )
                 if measure and total != Decimal(str(metrics[measure[1]])):
                     raise ValueError(f"Parquet totals disagree with PostgreSQL for {entry.dataset}.")
 
@@ -96,16 +109,21 @@ def verify_objects(client: BaseClient, entries, schemas: dict, metrics: dict) ->
     for entry in entries:
         with TemporaryFile() as file:
             with closing(client.get_object(Bucket=entry.bucket, Key=entry.key)["Body"]) as body:
-                digest, size = stream_hash(body, file if entry.format == "parquet" else None, max_bytes=entry.size)
+                digest, size = stream_hash(
+                    body, file if entry.format == "parquet" else None, max_bytes=entry.size
+                )
             if (digest, size) != (entry.sha256, entry.size):
-                raise ValueError(f"Downloaded bytes disagree with the manifest for {entry.dataset}/{entry.path}.")
+                raise ValueError(
+                    f"Downloaded bytes disagree with the manifest for {entry.dataset}/{entry.path}."
+                )
             if entry.format == "parquet":
                 file.seek(0)
                 check_parquet(file, entry, schemas[entry.dataset], metrics)
 
 
-def verify_snapshot(client: BaseClient, buckets: tuple[str, str, str], year: int,
-                    snapshot_id: str | None = None) -> str:
+def verify_snapshot(
+    client: BaseClient, buckets: tuple[str, str, str], year: int, snapshot_id: str | None = None
+) -> str:
     manifest = read_manifest(client, buckets[2], year, snapshot_id)
     validate_inventory(year, manifest.locations, manifest.entries, buckets)
     if year == 2025 and not numeric_metrics_match(manifest.metrics, REFERENCE_2025):
@@ -137,7 +155,9 @@ def main(argv=None) -> int:
         with closing(create_s3_client(settings)) as client:
             snapshot_id = verify_snapshot(client, settings.buckets, args.year, args.snapshot_id)
     except SQLAlchemyError:
-        LOGGER.error("Warehouse verification failed. Check PostgreSQL availability, schemas and read permissions.")
+        LOGGER.error(
+            "Warehouse verification failed. Check PostgreSQL availability, schemas and read permissions."
+        )
         return 1
     except (BotoCoreError, ClientError) as error:
         LOGGER.error("Local S3 verification failed (%s).", type(error).__name__)

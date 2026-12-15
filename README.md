@@ -1,5 +1,8 @@
 # sri-lanka-tourism-intelligence-platform
 
+[![CI](https://github.com/OmashV/sri-lanka-tourism-intelligence-platform/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/OmashV/sri-lanka-tourism-intelligence-platform/actions/workflows/ci.yml)
+[![Extended Integration](https://github.com/OmashV/sri-lanka-tourism-intelligence-platform/actions/workflows/integration.yml/badge.svg?branch=main&event=workflow_dispatch)](https://github.com/OmashV/sri-lanka-tourism-intelligence-platform/actions/workflows/integration.yml)
+
 A data engineering and business intelligence project for Sri Lanka's tourism
 industry. The weather ingestion pipeline uses the
 [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api).
@@ -9,6 +12,7 @@ industry. The weather ingestion pipeline uses the
 From the project root, install the dependencies and run the extractor with Python 3.12.
 
 ```sh
+python -m pip install --upgrade -r requirements-bootstrap.txt
 python -m pip install -r requirements.txt
 python src/ingestion/extract_weather.py --start-date 2025-01-01 --end-date 2025-03-31
 ```
@@ -173,6 +177,7 @@ From the project root in PowerShell, install the Python dependencies and create
 the environment file if needed.
 
 ```powershell
+.\.venv\Scripts\python.exe -m pip install --upgrade -r requirements-bootstrap.txt
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 if (-not (Test-Path -LiteralPath .env)) {
     Copy-Item -LiteralPath .env.example -Destination .env
@@ -365,6 +370,7 @@ environment. Use the project's main Python environment for the location export.
 
 ```powershell
 python -m venv .venv-dbt
+.\.venv-dbt\Scripts\python.exe -m pip install --upgrade -r requirements-bootstrap.txt
 .\.venv-dbt\Scripts\python.exe -m pip install -r requirements-dbt.txt
 .\.venv\Scripts\python.exe -m scripts.export_dbt_locations --check
 ```
@@ -599,6 +605,7 @@ are pinned to 1.44.23, and PyArrow is pinned to 26.0.1.
 
 ```powershell
 python -m venv .venv-storage
+.\.venv-storage\Scripts\python.exe -m pip install --upgrade -r requirements-bootstrap.txt
 .\.venv-storage\Scripts\python.exe -m pip install -r requirements-storage.txt
 .\storage\scripts\Set-StorageEnvironment.ps1
 ```
@@ -739,21 +746,23 @@ warehouse replay.
 ## Tests
 
 ```sh
-python -m pytest tests/ -ra
-python -m pytest tests/ -m 'not pdf_integration and not postgres_integration'
-python -m pytest tests/ -ra -m pdf_integration
+python -m pytest -q -ra
 ```
 
-Weather unit tests use mocked Open-Meteo responses. Tourism unit tests use
-synthetic cells and temporary output directories. Booking tests use temporary
-tourism fixtures and temporary output directories and can be run with
-`python -m pytest tests/test_generate_bookings.py`. The PDF integration tests use
-the 12 original 2025 reports and verify the national totals, table pages, and
-known published discrepancies. A missing PDF is reported as `SKIPPED` with its
-month and is excluded from the pass count.
+The default run uses `requirements.txt` and includes the Day 06 source and
+warehouse preflight tests. Its weather, tourism, booking and loader tests use
+temporary fixtures or mocked services. The [test audit](docs/test_coverage_audit.md)
+lists the exact commands for the separate Airflow SDK, storage, and opt-in
+integration suites.
 
-Loader tests use temporary source files and an in-memory SQLite database for
-transaction checks.
+The [Day 09 local quality guide](docs/local_quality_checks.md) covers Ruff,
+coverage reports and separate dependency audits for the installed environments.
+The [CI architecture](docs/ci_cd_architecture.md) covers the `CI Gate`, the manual
+`Integration Gate` and commands for reproducing both workflows locally. The manual
+workflow builds the Airflow image once, checks its DAGs and installed dependencies,
+and publishes a synthetic PostgreSQL/dbt snapshot to disposable SeaweedFS.
+The [Power BI packaging notes](docs/ci_cd_architecture.md#power-bi-packaging)
+explain what a fresh checkout contains.
 
 ### Run the optional PostgreSQL integration test
 

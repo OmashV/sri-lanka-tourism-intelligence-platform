@@ -1,0 +1,10 @@
+# Targeted overrides to the upstream Airflow 3.4.0 Python 3.12 constraints.
+# Google provider 23.1.0 leaves LiteLLM installation to the image builder,
+# allowing the fix without changing the Google AI Platform or Hugging Face pins.
+apache-airflow-providers-google==23.1.0
+apache-airflow-providers-smtp==3.2.2
+dnspython==2.9.2
+filelock==4.3.0
+litellm==1.113.5
+soupsieve==4.0
+tornado==6.6.1

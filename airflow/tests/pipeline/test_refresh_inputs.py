@@ -42,29 +42,52 @@ class TestRefreshInputs(unittest.TestCase):
         original = {path.relative_to(self.source): path.read_bytes() for path in self.source.rglob("*.pdf")}
         self.assertEqual(stage_tourism_reports.stage_reports(2025, self.output, source_dir=self.source), 12)
         for root in self.source, self.output:
-            self.assertEqual({path.relative_to(root): path.read_bytes() for path in root.rglob("*.pdf")}, original)
+            self.assertEqual(
+                {path.relative_to(root): path.read_bytes() for path in root.rglob("*.pdf")}, original
+            )
 
     def test_extraction_clis_pass_explicit_roots_to_the_existing_implementations(self):
-        with patch.object(extract_weather, "create_session"), patch.object(extract_weather, "run_ingestion", return_value=0) as ingest:
-            result = extract_weather.main(["--start-date", "2025-01-01", "--end-date", "2025-12-31", "--output-dir", str(self.output)])
+        with (
+            patch.object(extract_weather, "create_session"),
+            patch.object(extract_weather, "run_ingestion", return_value=0) as ingest,
+        ):
+            result = extract_weather.main(
+                ["--start-date", "2025-01-01", "--end-date", "2025-12-31", "--output-dir", str(self.output)]
+            )
         self.assertEqual(result, 0)
         self.assertEqual(ingest.call_args.args[-1], self.output)
-        with patch.object(extract_tourism, "discover_reports", return_value=[object()]) as discover, \
-             patch.object(extract_tourism, "process_partition", return_value=extract_tourism.Severity.PASS):
-            result = extract_tourism.main(["--year", "2025", "--raw-dir", str(self.source), "--output-dir", str(self.output)])
+        with (
+            patch.object(extract_tourism, "discover_reports", return_value=[object()]) as discover,
+            patch.object(extract_tourism, "process_partition", return_value=extract_tourism.Severity.PASS),
+        ):
+            result = extract_tourism.main(
+                ["--year", "2025", "--raw-dir", str(self.source), "--output-dir", str(self.output)]
+            )
         self.assertEqual(result, 0)
         discover.assert_called_once_with(self.source, 2025, None, self.output)
 
     def test_preflight_and_loader_dispatch_to_the_same_explicit_root_for_each_dataset(self):
         for dataset in load_data.DISCOVERY:
             finder = MagicMock(return_value=[])
-            with self.subTest(dataset=dataset), patch.dict(load_data.DISCOVERY, {dataset: finder}), \
-                 patch.object(load_data, "get_engine"), patch.object(load_data, "load_tables"), \
-                 patch.object(load_data, "run_loading", return_value=0) as run_loading:
+            with (
+                self.subTest(dataset=dataset),
+                patch.dict(load_data.DISCOVERY, {dataset: finder}),
+                patch.object(load_data, "get_engine"),
+                patch.object(load_data, "load_tables"),
+                patch.object(load_data, "run_loading", return_value=0) as run_loading,
+            ):
                 snapshot_checks.validate_snapshot(dataset, 2025, set(), self.output)
-                self.assertEqual(load_data.main(["--dataset", dataset, "--year", "2025", "--source-dir", str(self.output)]), 0)
+                self.assertEqual(
+                    load_data.main(
+                        ["--dataset", dataset, "--year", "2025", "--source-dir", str(self.output)]
+                    ),
+                    0,
+                )
                 run_loading.call_args.args[4][dataset](2025)
-                self.assertEqual([call.kwargs for call in finder.call_args_list], [{"root": self.output}, {"root": self.output}])
+                self.assertEqual(
+                    [call.kwargs for call in finder.call_args_list],
+                    [{"root": self.output}, {"root": self.output}],
+                )
 
     def test_warehouse_verification_keeps_the_fixed_2025_baseline_for_replay(self):
         engine = MagicMock()
@@ -76,4 +99,7 @@ class TestRefreshInputs(unittest.TestCase):
             snapshot_checks.verify_warehouse(2025, {"ella"})
             snapshot_checks.verify_warehouse(2025, {"ella"}, frozen_reference=False)
             snapshot_checks.verify_warehouse(2026, {"ella"})
-        self.assertEqual([call.args[1]["check_reference"] for call in connection.execute.call_args_list], [True, False, False])
+        self.assertEqual(
+            [call.args[1]["check_reference"] for call in connection.execute.call_args_list],
+            [True, False, False],
+        )

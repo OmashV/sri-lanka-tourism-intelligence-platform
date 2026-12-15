@@ -1,23 +1,12 @@
 """Exercise Airflow's actual DAG objects without creating a task instance."""
 
-import importlib.util
 import subprocess
 import unittest
 from datetime import timedelta
-from pathlib import Path
 from unittest.mock import patch
 
 from airflow.sdk.exceptions import AirflowFailException, ParamValidationError
-
-
-def load_dag_module(name):
-    path = Path(__file__).resolve().parents[1] / "dags" / (name + ".py")
-    spec = importlib.util.spec_from_file_location(path.stem, path)
-    module = importlib.util.module_from_spec(spec)
-    with patch("subprocess.run", side_effect=AssertionError("DAG parsing started a subprocess")), \
-         patch("socket.socket.connect", side_effect=AssertionError("DAG parsing opened a connection")):
-        spec.loader.exec_module(module)
-    return module
+from dag_loader import load_dag_module
 
 
 class TestDataLakeDag(unittest.TestCase):
@@ -32,8 +21,17 @@ class TestDataLakeDag(unittest.TestCase):
         self.assertFalse(self.dag.catchup)
         self.assertEqual(self.dag.max_active_runs, 1)
         self.assertTrue(self.dag.is_paused_upon_creation)
-        chain = ["start", "validate_configuration", "verify_source_snapshot", "publish_bronze", "publish_silver",
-                 "publish_gold", "verify_objects", "publish_manifest", "pipeline_complete"]
+        chain = [
+            "start",
+            "validate_configuration",
+            "verify_source_snapshot",
+            "publish_bronze",
+            "publish_silver",
+            "publish_gold",
+            "verify_objects",
+            "publish_manifest",
+            "pipeline_complete",
+        ]
         self.assertEqual(set(self.dag.task_ids), set(chain))
         for index, task_id in enumerate(chain):
             task = self.dag.get_task(task_id)
@@ -65,15 +63,34 @@ class TestDataLakeDag(unittest.TestCase):
                 year.resolve(value)
         context = {"params": {"year": 2028}, "run_id": "manual__stable"}
         keys = []
-        with patch.object(self.module, "get_current_context", return_value=context), patch("subprocess.run") as run:
-            for phase in ("validate_configuration", "verify_source_snapshot", "publish_bronze",
-                          "publish_silver", "publish_gold", "verify_objects", "publish_manifest"):
+        with (
+            patch.object(self.module, "get_current_context", return_value=context),
+            patch("subprocess.run") as run,
+        ):
+            for phase in (
+                "validate_configuration",
+                "verify_source_snapshot",
+                "publish_bronze",
+                "publish_silver",
+                "publish_gold",
+                "verify_objects",
+                "publish_manifest",
+            ):
                 task = self.dag.get_task(phase)
                 task.python_callable(*task.op_args)
                 command = run.call_args.args[0]
-                self.assertEqual(command[:-1], ["/opt/tourism/venvs/storage/bin/python",
-                                                "-m", "src.storage.airflow_snapshot", phase,
-                                                "--year", "2028", "--run-key"])
+                self.assertEqual(
+                    command[:-1],
+                    [
+                        "/opt/tourism/venvs/storage/bin/python",
+                        "-m",
+                        "src.storage.airflow_snapshot",
+                        phase,
+                        "--year",
+                        "2028",
+                        "--run-key",
+                    ],
+                )
                 keys.append(command[-1])
             self.assertEqual(len(set(keys)), 1)
             self.assertRegex(keys[0], r"^[a-f0-9]{64}$")
@@ -90,8 +107,12 @@ class TestDataLakeDag(unittest.TestCase):
             for phase in ("verify_objects", "publish_manifest"):
                 task = self.dag.get_task(phase)
                 for code, error in ((1, RuntimeError), (2, AirflowFailException)):
-                    with self.subTest(phase=phase, code=code), patch(
-                        "subprocess.run", side_effect=subprocess.CalledProcessError(code, ["private detail"]),
+                    with (
+                        self.subTest(phase=phase, code=code),
+                        patch(
+                            "subprocess.run",
+                            side_effect=subprocess.CalledProcessError(code, ["private detail"]),
+                        ),
                     ):
                         with self.assertRaisesRegex(error, f"exit code {code}") as raised:
                             task.python_callable(*task.op_args)

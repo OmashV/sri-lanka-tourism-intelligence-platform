@@ -29,7 +29,13 @@ ROOT = Path("/opt/tourism/lake")
 CREDENTIALS = Path("/run/secrets/tourism_storage_environment")
 ENDPOINT = "http://seaweedfs:8333"
 UPLOAD_PHASES = {"publish_bronze": 0, "publish_silver": 1, "publish_gold": 2}
-PHASES = ("validate_configuration", "verify_source_snapshot", *UPLOAD_PHASES, "verify_objects", "publish_manifest")
+PHASES = (
+    "validate_configuration",
+    "verify_source_snapshot",
+    *UPLOAD_PHASES,
+    "verify_objects",
+    "publish_manifest",
+)
 LOGGER = logging.getLogger(__name__)
 
 
@@ -82,8 +88,14 @@ class RunWorkspace:
                 pending = Path(directory) / "prepared"
                 pending.mkdir()
                 objects, schemas, locations, metrics = prepare_snapshot(self.year, pending, self.buckets)
-                plan = Manifest.create(self.year, locations, schemas, metrics, [item.entry for item in objects],
-                                       snapshot_id=snapshot_id)
+                plan = Manifest.create(
+                    self.year,
+                    locations,
+                    schemas,
+                    metrics,
+                    [item.entry for item in objects],
+                    snapshot_id=snapshot_id,
+                )
                 (pending / "plan.json").write_bytes(plan.encode())
                 try:
                     pending.rename(self.prepared)
@@ -94,8 +106,11 @@ class RunWorkspace:
 
     def upload(self, client, tier: int) -> int:
         plan = self.plan()
-        objects = [LocalObject(self.prepared / entry.dataset / entry.path, entry)
-                   for entry in plan.entries if entry.bucket == self.buckets[tier]]
+        objects = [
+            LocalObject(self.prepared / entry.dataset / entry.path, entry)
+            for entry in plan.entries
+            if entry.bucket == self.buckets[tier]
+        ]
         return upload_objects(client, objects)
 
     def verify(self, client) -> None:

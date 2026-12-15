@@ -23,7 +23,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", required=True, choices=(*DISCOVERY, "all"))
     parser.add_argument("--year", required=True, type=int)
-    parser.add_argument("--force", action="store_true", help="reload even when a source and its target still match")
+    parser.add_argument(
+        "--force", action="store_true", help="reload even when a source and its target still match"
+    )
     parser.add_argument("--source-dir", type=Path, help="override the partition root for one dataset")
     args = parser.parse_args(argv)
     if not 1 <= args.year <= 9999:
@@ -46,8 +48,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         return run_loading(engine, load_tables(engine), args.dataset, args.year, discover, force=args.force)
     except SQLAlchemyError as exc:
-        log_event(logging.ERROR, "database_load_failed", error_type=type(exc).__name__,
-                  message="Check PostgreSQL availability and run the schema initialization command.")
+        log_event(
+            logging.ERROR,
+            "database_load_failed",
+            error_type=type(exc).__name__,
+            message="Check PostgreSQL availability and run the schema initialization command.",
+        )
         return 1
     finally:
         engine.dispose()

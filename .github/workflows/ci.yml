@@ -1,0 +1,196 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Install and check quality dependencies
+        run: bash scripts/ci/setup-ci-env.sh quality
+      - name: Ruff lint and format
+        run: .venv-quality/bin/python scripts/ci/run_quality_checks.py --lint-only
+
+  core-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Install and check core dependencies
+        run: bash scripts/ci/setup-ci-env.sh core
+      - name: Core and Airflow preflight tests without networking
+        run: |
+          sudo --preserve-env=GITHUB_STEP_SUMMARY unshare --net -- \
+            setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups \
+            env HOME="$HOME" "$PWD/.venv/bin/python" scripts/ci/run_quality_checks.py --coverage core
+
+  storage-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Install and check storage dependencies
+        run: bash scripts/ci/setup-ci-env.sh storage
+      - name: Storage tests without networking
+        run: |
+          sudo --preserve-env=GITHUB_STEP_SUMMARY unshare --net -- \
+            setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups \
+            env HOME="$HOME" "$PWD/.venv-storage/bin/python" scripts/ci/run_quality_checks.py --coverage storage
+
+  postgres-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: tourism_ci_admin
+          POSTGRES_PASSWORD: ci-disposable-admin
+          POSTGRES_DB: postgres
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U tourism_ci_admin -d postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: bash scripts/ci/setup-ci-env.sh core
+      - name: Provision and run the mandatory PostgreSQL integration test
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: .venv/bin/python scripts/ci/run_database_check.py postgres-integration "$POSTGRES_CONTAINER"
+
+  dbt-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: tourism_ci_admin
+          POSTGRES_PASSWORD: ci-disposable-admin
+          POSTGRES_DB: postgres
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U tourism_ci_admin -d postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: bash scripts/ci/setup-ci-env.sh dbt
+      - name: Migrate, load synthetic fixtures and validate dbt
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: .venv-dbt/bin/python scripts/ci/run_database_check.py dbt-tests "$POSTGRES_CONTAINER"
+
+  security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Install and check audited environments
+        run: bash scripts/ci/setup-ci-env.sh quality core storage dbt
+      - name: Strict dependency audits
+        run: .venv-quality/bin/python scripts/ci/run_quality_checks.py --host-audit-only
+      - name: Scan repository history with Gitleaks
+        if: ${{ !cancelled() }}
+        run: |
+          bash scripts/ci/install-ci-tool.sh gitleaks "$RUNNER_TEMP/tourism-ci-tools"
+          "$RUNNER_TEMP/tourism-ci-tools/gitleaks" git --no-banner --redact=100 --log-opts=--all .
+          printf '%s\n' '- Gitleaks history scan passed.' >> "$GITHUB_STEP_SUMMARY"
+
+  config-validation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Validate workflow syntax
+        run: |
+          bash scripts/ci/install-ci-tool.sh actionlint "$RUNNER_TEMP/tourism-ci-tools"
+          "$RUNNER_TEMP/tourism-ci-tools/actionlint" .github/workflows/ci.yml .github/workflows/integration.yml
+          printf '%s\n' '- actionlint passed for both workflows.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Validate disposable Compose configurations
+        run: python3.12 scripts/ci/validate_config.py compose
+      - name: Validate tracked Power BI metadata
+        run: python3.12 scripts/ci/validate_config.py powerbi
+
+  ci-gate:
+    name: CI Gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs: [quality, core-tests, storage-tests, postgres-integration, dbt-tests, security, config-validation]
+    if: ${{ always() }}
+    steps:
+      - name: Require every mandatory job to pass
+        env:
+          REQUIRED_JOBS: ${{ toJSON(needs) }}
+        run: |
+          python3.12 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          jobs = json.loads(os.environ["REQUIRED_JOBS"])
+          expected = {"quality", "core-tests", "storage-tests", "postgres-integration",
+                      "dbt-tests", "security", "config-validation"}
+          states = {name: jobs.get(name, {}).get("result", "missing") for name in sorted(expected)}
+          summary = "\n".join(f"- {name} — {result}" for name, result in states.items())
+          print(summary)
+          with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as report:
+              report.write(summary + "\n")
+          raise SystemExit(any(result != "success" for result in states.values()))
+          PY

@@ -1,9 +1,11 @@
 # Only send files required by the Airflow image. No data directory is included.
 **
 !requirements.txt
+!requirements-bootstrap.txt
 !requirements-dbt.txt
 !requirements-storage.txt
 !airflow/Dockerfile
+!airflow/requirements-security.txt
 !airflow/dags/**/*.py
 !airflow/scripts/init_auth.py
 !airflow/tests/**/*.py

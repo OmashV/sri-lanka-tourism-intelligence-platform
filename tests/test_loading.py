@@ -8,8 +8,25 @@ from decimal import Decimal
 from unittest.mock import MagicMock
 
 import pytest
-from sqlalchemy import Boolean, Column, Date, DateTime, Integer, JSON, MetaData, Numeric, Table, Text, Uuid
-from sqlalchemy import create_engine, delete, event, func, select, update
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Column,
+    Date,
+    DateTime,
+    Integer,
+    MetaData,
+    Numeric,
+    Table,
+    Text,
+    Uuid,
+    create_engine,
+    delete,
+    event,
+    func,
+    select,
+    update,
+)
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError, IntegrityError
@@ -42,8 +59,13 @@ def test_migration_ledger_skips_applied_files_and_rejects_edits(workspace_tmp_pa
     conn.execute.side_effect = execute
     assert initialize(engine, workspace_tmp_path) == [version.name]
     assert initialize(engine, workspace_tmp_path) == []
-    assert sum(call.args[0].startswith("CREATE SCHEMA IF NOT EXISTS staging")
-               for call in conn.exec_driver_sql.call_args_list) == 1
+    assert (
+        sum(
+            call.args[0].startswith("CREATE SCHEMA IF NOT EXISTS staging")
+            for call in conn.exec_driver_sql.call_args_list
+        )
+        == 1
+    )
     version.write_text("CREATE SCHEMA IF NOT EXISTS silver;\n", encoding="utf-8")
     with pytest.raises(ValueError, match="Already-applied migration"):
         initialize(engine, workspace_tmp_path)
@@ -64,37 +86,93 @@ def write_json(path, value):
 
 def weather_fixture(root, year=2025, location="fixture_location"):
     path = root / f"location={location}" / f"year={year}" / "month=01" / "weather.json"
-    write_json(path, {"timezone": "Asia/Colombo", "daily_units": {"time": "iso8601",
-               "temperature_2m_max": "\u00b0C", "temperature_2m_min": "\u00b0C", "precipitation_sum": "mm"},
-               "daily": {"time": [f"{year}-01-01", f"{year}-01-02"], "temperature_2m_max": [31.25, None],
-                         "temperature_2m_min": [22.1, 23], "precipitation_sum": [None, 0]}})
+    write_json(
+        path,
+        {
+            "timezone": "Asia/Colombo",
+            "daily_units": {
+                "time": "iso8601",
+                "temperature_2m_max": "\u00b0C",
+                "temperature_2m_min": "\u00b0C",
+                "precipitation_sum": "mm",
+            },
+            "daily": {
+                "time": [f"{year}-01-01", f"{year}-01-02"],
+                "temperature_2m_max": [31.25, None],
+                "temperature_2m_min": [22.1, 23],
+                "precipitation_sum": [None, 0],
+            },
+        },
+    )
     return path
 
 
 def tourism_fixture(root, year=2025, month=1, *, smaller=False):
     folder = root / f"year={year}" / f"month={month:02d}"
     pdf = "fixture/arrivals.pdf"
-    base = dict(year=year, month=month, source_file=pdf, source_page=15,
-                arrivals_by_air=10, arrivals_by_sea=2, total_arrivals=12,
-                previous_year_arrivals=8, previous_year_ytd_arrivals=70, ytd_arrivals=150,
-                yoy_change_pct="50.125", ytd_change_pct="-2.501")
-    first = dict(base, yoy_change_pct="50.125", country="Others", region="Europe", subregion="Northern Europe",
-                 is_other="true", source_country_name="Others")
+    base = dict(
+        year=year,
+        month=month,
+        source_file=pdf,
+        source_page=15,
+        arrivals_by_air=10,
+        arrivals_by_sea=2,
+        total_arrivals=12,
+        previous_year_arrivals=8,
+        previous_year_ytd_arrivals=70,
+        ytd_arrivals=150,
+        yoy_change_pct="50.125",
+        ytd_change_pct="-2.501",
+    )
+    first = dict(
+        base,
+        yoy_change_pct="50.125",
+        country="Others",
+        region="Europe",
+        subregion="Northern Europe",
+        is_other="true",
+        source_country_name="Others",
+    )
     rows = [first]
     if not smaller:
         rows.append(dict(first, region="Africa", subregion="North Africa", yoy_change_pct=""))
     n = len(rows)
-    summary = dict(base, source_page=17, summary_source_page=4, arrivals_by_air=10*n, arrivals_by_sea=2*n,
-                   total_arrivals=12*n, summary_total_arrivals=12*n, previous_year_arrivals=8*n,
-                   summary_previous_year_arrivals=8*n, ytd_derived_from_monthly="false", yoy_change_pct="50.100",
-                   summary_yoy_change_pct="50.00", previous_year_ytd_arrivals=9999)
-    checks = {name: {"PASS": 1, "ERROR": 0, "WARNING": 0} for name in (
-        "duplicate_detail", "detail_air_plus_sea", "national_detail_monthly", "national_monthly_summary",
-    )}
+    summary = dict(
+        base,
+        source_page=17,
+        summary_source_page=4,
+        arrivals_by_air=10 * n,
+        arrivals_by_sea=2 * n,
+        total_arrivals=12 * n,
+        summary_total_arrivals=12 * n,
+        previous_year_arrivals=8 * n,
+        summary_previous_year_arrivals=8 * n,
+        ytd_derived_from_monthly="false",
+        yoy_change_pct="50.100",
+        summary_yoy_change_pct="50.00",
+        previous_year_ytd_arrivals=9999,
+    )
+    checks = {
+        name: {"PASS": 1, "ERROR": 0, "WARNING": 0}
+        for name in (
+            "duplicate_detail",
+            "detail_air_plus_sea",
+            "national_detail_monthly",
+            "national_monthly_summary",
+        )
+    }
     checks["national_ytd_from_months"] = {"PASS": 1, "ERROR": 0, "WARNING": 1}
-    quality = dict(year=year, month=month, status="WARNING", detailed_record_count=n, source_file=pdf,
-                   country_table_pages=[15, 16, 17], monthly_summary=summary, checks=checks,
-                   issues=[{"severity": "WARNING", "rule": "national_ytd_from_months", "observed": 9999}])
+    quality = dict(
+        year=year,
+        month=month,
+        status="WARNING",
+        detailed_record_count=n,
+        source_file=pdf,
+        country_table_pages=[15, 16, 17],
+        monthly_summary=summary,
+        checks=checks,
+        issues=[{"severity": "WARNING", "rule": "national_ytd_from_months", "observed": 9999}],
+    )
     write_csv(folder / "country_arrivals.csv", COUNTRY_FIELDS, rows)
     write_csv(folder / "monthly_summary.csv", SUMMARY_FIELDS, [summary])
     write_json(folder / "data_quality_report.json", quality)
@@ -103,16 +181,43 @@ def tourism_fixture(root, year=2025, month=1, *, smaller=False):
 
 def booking_fixture(root, year=2025, ids=(1, 2)):
     folder = root / f"year={year}"
-    rows = [dict(booking_id=f"B-{year}-{number:06d}", booking_date=f"{year-1}-12-31",
-                 check_in_date=f"{year}-01-01", check_out_date=f"{year}-01-04", destination="colombo",
-                 hotel_id="H-colombo-01", country="Unspecified", room_type="deluxe", booking_channel="direct",
-                 guests=2, rooms=2, nights=3, nightly_rate_usd="125.53", total_amount_usd="753.18",
-                 booking_status="cancelled", payment_status="not_charged", is_synthetic="True") for number in ids]
+    rows = [
+        dict(
+            booking_id=f"B-{year}-{number:06d}",
+            booking_date=f"{year - 1}-12-31",
+            check_in_date=f"{year}-01-01",
+            check_out_date=f"{year}-01-04",
+            destination="colombo",
+            hotel_id="H-colombo-01",
+            country="Unspecified",
+            room_type="deluxe",
+            booking_channel="direct",
+            guests=2,
+            rooms=2,
+            nights=3,
+            nightly_rate_usd="125.53",
+            total_amount_usd="753.18",
+            booking_status="cancelled",
+            payment_status="not_charged",
+            is_synthetic="True",
+        )
+        for number in ids
+    ]
     write_csv(folder / "month=01" / "bookings.csv", BOOKING_FIELDS, rows)
-    write_json(folder / "dataset_metadata.json", dict(year=year, is_synthetic=True, record_count=len(rows), seed=42,
-               reference_date=f"{year}-10-01", monthly=[dict(month=1, bookings=len(rows))],
-               hotels=[dict(hotel_id="H-colombo-01", destination="colombo")], simulation_config={"weights": [1]},
-               simulation_assumptions={"example": "original booking value"}))
+    write_json(
+        folder / "dataset_metadata.json",
+        dict(
+            year=year,
+            is_synthetic=True,
+            record_count=len(rows),
+            seed=42,
+            reference_date=f"{year}-10-01",
+            monthly=[dict(month=1, bookings=len(rows))],
+            hotels=[dict(hotel_id="H-colombo-01", destination="colombo")],
+            simulation_config={"weights": [1]},
+            simulation_assumptions={"example": "original booking value"},
+        ),
+    )
     return folder
 
 
@@ -193,14 +298,25 @@ def test_booking_normalization_preserves_quoted_cancelled_values(workspace_tmp_p
     row = snap.batches[0].rows[0]
     assert row["booking_date"] == date(2024, 12, 31) and row["check_in_date"] == date(2025, 1, 1)
     assert row["total_amount_usd"] == Decimal("753.18")
-    assert (row["booking_status"], row["payment_status"], row["is_synthetic"]) == ("cancelled", "not_charged", True)
+    assert (row["booking_status"], row["payment_status"], row["is_synthetic"]) == (
+        "cancelled",
+        "not_charged",
+        True,
+    )
     assert snap.document.source.content == (folder / "dataset_metadata.json").read_bytes()
 
 
-@pytest.mark.parametrize("field,value", [
-    ("booking_id", "B-2025-000002"), ("is_synthetic", "False"), ("check_in_date", "2025-02-01"),
-    ("total_amount_usd", "1.00"), ("nights", "4"), ("payment_status", "paid"),
-])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("booking_id", "B-2025-000002"),
+        ("is_synthetic", "False"),
+        ("check_in_date", "2025-02-01"),
+        ("total_amount_usd", "1.00"),
+        ("nights", "4"),
+        ("payment_status", "paid"),
+    ],
+)
 def test_invalid_booking_snapshots(workspace_tmp_path, field, value):
     folder = booking_fixture(workspace_tmp_path)
     file = folder / "month=01" / "bookings.csv"
@@ -224,9 +340,16 @@ def snapshot_jobs(sources, year=2025):
     w, t, b = sources
     key = f"year={year}/month=01"
     return {
-        "weather": lambda _: [Job("weather", f"location=fixture_location/{key}",
-                                 lambda: load_weather.read_weather(w, "fixture_location", year))],
-        "tourism": lambda _: [Job("tourism", key, lambda: load_tourism.read_tourism(t, year, 1, {f"{year}-01"}))],
+        "weather": lambda _: [
+            Job(
+                "weather",
+                f"location=fixture_location/{key}",
+                lambda: load_weather.read_weather(w, "fixture_location", year),
+            )
+        ],
+        "tourism": lambda _: [
+            Job("tourism", key, lambda: load_tourism.read_tourism(t, year, 1, {f"{year}-01"}))
+        ],
         "bookings": lambda _: [Job("bookings", f"year={year}", lambda: load_bookings.read_bookings(b, year))],
     }
 
@@ -236,26 +359,64 @@ def offline_database(sources, monkeypatch):
     """Exercise Core statements in SQLite. PostgreSQL-specific DDL is tested separately."""
     engine = create_engine("sqlite://")
     meta = MetaData()
-    pks = {"weather_daily": {"location_id", "weather_date"}, "tourism_arrivals": {"year", "month", "market_key"},
-           "tourism_monthly_summary": {"year", "month"}, "bookings": {"booking_id"}}
+    pks = {
+        "weather_daily": {"location_id", "weather_date"},
+        "tourism_arrivals": {"year", "month", "market_key"},
+        "tourism_monthly_summary": {"year", "month"},
+        "bookings": {"booking_id"},
+    }
     types = {date: Date, int: Integer, str: Text, bool: Boolean, Decimal: Numeric}
     for builder in snapshot_jobs(sources).values():
         for batch in builder(2025)[0].prepare().batches:
             columns = []
             for name in batch.rows[0]:
                 example = next((row[name] for row in batch.rows if row[name] is not None), None)
-                columns.append(Column(name, types.get(type(example), Text), primary_key=name in pks[batch.table]))
+                columns.append(
+                    Column(name, types.get(type(example), Text), primary_key=name in pks[batch.table])
+                )
             Table(batch.table, meta, *columns, Column("loaded_at", DateTime, server_default=func.now()))
-    Table("pipeline_runs", meta, Column("run_id", Uuid, primary_key=True), Column("dataset_selection", Text),
-          Column("reporting_year", Integer), Column("started_at", DateTime), Column("completed_at", DateTime),
-          Column("status", Text), Column("row_counts", JSON), Column("error_message", Text))
-    Table("partition_loads", meta, Column("load_id", Integer, primary_key=True), Column("run_id", Uuid), Column("dataset", Text),
-          Column("partition_key", Text), Column("source_sha256", Text), Column("records_loaded", Integer),
-          Column("completed_at", DateTime), Column("status", Text), Column("error_message", Text))
-    for name, extra in (("data_quality_reports", [Column("month", Integer, primary_key=True), Column("validation_status", Text)]),
-                        ("booking_dataset_metadata", [Column("record_count", Integer)])):
-        Table(name, meta, Column("run_id", Uuid, primary_key=True), Column("year", Integer, primary_key=True),
-              Column("source_file", Text), Column("source_sha256", Text), Column("document", Text), *extra)
+    Table(
+        "pipeline_runs",
+        meta,
+        Column("run_id", Uuid, primary_key=True),
+        Column("dataset_selection", Text),
+        Column("reporting_year", Integer),
+        Column("started_at", DateTime),
+        Column("completed_at", DateTime),
+        Column("status", Text),
+        Column("row_counts", JSON),
+        Column("error_message", Text),
+    )
+    Table(
+        "partition_loads",
+        meta,
+        Column("load_id", Integer, primary_key=True),
+        Column("run_id", Uuid),
+        Column("dataset", Text),
+        Column("partition_key", Text),
+        Column("source_sha256", Text),
+        Column("records_loaded", Integer),
+        Column("completed_at", DateTime),
+        Column("status", Text),
+        Column("error_message", Text),
+    )
+    for name, extra in (
+        (
+            "data_quality_reports",
+            [Column("month", Integer, primary_key=True), Column("validation_status", Text)],
+        ),
+        ("booking_dataset_metadata", [Column("record_count", Integer)]),
+    ):
+        Table(
+            name,
+            meta,
+            Column("run_id", Uuid, primary_key=True),
+            Column("year", Integer, primary_key=True),
+            Column("source_file", Text),
+            Column("source_sha256", Text),
+            Column("document", Text),
+            *extra,
+        )
     meta.create_all(engine)
     monkeypatch.setattr(audit, "partition_lock", lambda *_: None)
     monkeypatch.setattr(audit, "upsert_insert", sqlite_insert)
@@ -283,8 +444,12 @@ def test_idempotency_checksum_skip_force_and_repair(offline_database, sources):
     with engine.connect() as conn:
         assert conn.scalar(select(func.count()).select_from(tables["weather_daily"])) == 2
         assert conn.scalar(select(func.count()).select_from(loads).where(loads.c.status == "SUCCESS")) == 6
-        assert conn.scalar(select(tables["data_quality_reports"].c.document)) == (sources[1] / "data_quality_report.json").read_text(encoding="utf-8")
-        assert conn.scalar(select(tables["booking_dataset_metadata"].c.document)) == (sources[2] / "dataset_metadata.json").read_text(encoding="utf-8")
+        assert conn.scalar(select(tables["data_quality_reports"].c.document)) == (
+            sources[1] / "data_quality_report.json"
+        ).read_text(encoding="utf-8")
+        assert conn.scalar(select(tables["booking_dataset_metadata"].c.document)) == (
+            sources[2] / "dataset_metadata.json"
+        ).read_text(encoding="utf-8")
 
 
 def test_rollback_audits_failure_and_continues_other_partitions(offline_database, sources):
@@ -315,7 +480,10 @@ def test_rollback_audits_failure_and_continues_other_partitions(offline_database
         runs = tables["pipeline_runs"]
         run = conn.execute(select(runs).where(runs.c.run_id == failed.run_id)).one()
         assert run.status == "FAILED" and run.completed_at is not None
-        assert run.row_counts["tourism"]["failed_partitions"] == 1 and run.row_counts["bookings"]["loaded_rows"] == 2
+        assert (
+            run.row_counts["tourism"]["failed_partitions"] == 1
+            and run.row_counts["bookings"]["loaded_rows"] == 2
+        )
     assert audit.run_loading(engine, tables, "tourism", 2025, jobs) == 0
     with engine.connect() as conn:
         assert conn.scalar(select(func.count()).select_from(tables["tourism_arrivals"])) == 1
@@ -326,7 +494,9 @@ def test_smaller_bookings_replace_only_selected_year(offline_database, sources):
     engine, tables = offline_database
     jobs = snapshot_jobs(sources)
     prior = booking_fixture(sources[2].parent, 2024, ids=(99,))
-    old_jobs = {"bookings": lambda _: [Job("bookings", "year=2024", lambda: load_bookings.read_bookings(prior, 2024))]}
+    old_jobs = {
+        "bookings": lambda _: [Job("bookings", "year=2024", lambda: load_bookings.read_bookings(prior, 2024))]
+    }
     assert audit.run_loading(engine, tables, "bookings", 2024, old_jobs) == 0
     assert audit.run_loading(engine, tables, "bookings", 2025, jobs) == 0
     booking_fixture(sources[2].parent, ids=(2,))
@@ -355,7 +525,8 @@ def test_booking_audit_failure_rolls_back_yearly_replacement(offline_database, s
     with engine.connect() as conn:
         bookings = tables["bookings"]
         assert conn.scalars(select(bookings.c.booking_id).order_by(bookings.c.booking_id)).all() == [
-            "B-2025-000001", "B-2025-000002",
+            "B-2025-000001",
+            "B-2025-000002",
         ]
         assert conn.scalar(select(tables["booking_dataset_metadata"].c.record_count)) == 2
         loads = tables["partition_loads"]
@@ -368,10 +539,18 @@ def isolated_test_url(configured):
         url = make_url(configured)
     except (ValueError, ArgumentError):
         raise ValueError("Invalid TOURISM_TEST_DATABASE_URL.") from None
-    if (url.drivername != "postgresql+psycopg" or url.database != POSTGRES_TEST_DATABASE
-            or url.username != POSTGRES_TEST_ROLE or not url.host or not url.password or url.query):
-        raise ValueError("Use a postgresql+psycopg URL for tourism_dw_test and tourism_dw_test_runner, "
-                         "with an explicit host and password and without query options.")
+    if (
+        url.drivername != "postgresql+psycopg"
+        or url.database != POSTGRES_TEST_DATABASE
+        or url.username != POSTGRES_TEST_ROLE
+        or not url.host
+        or not url.password
+        or url.query
+    ):
+        raise ValueError(
+            "Use a postgresql+psycopg URL for tourism_dw_test and tourism_dw_test_runner, "
+            "with an explicit host and password and without query options."
+        )
     return url
 
 
@@ -392,28 +571,36 @@ def verify_test_connection(dbapi_connection, _record, _proxy):
         raise RuntimeError("PostgreSQL test writes require tourism_dw_test and its restricted owner role.")
 
 
-@pytest.mark.parametrize("configured", [
-    "postgresql+psycopg://tourism_dw_test_runner:test-only@127.0.0.1:5434/tourism_dw",
-    "postgresql+psycopg://tourism_app:test-only@127.0.0.1:5434/tourism_dw_test",
-    "postgresql+psycopg://tourism_dw_test_runner:test-only@127.0.0.1:5434/tourism_dw_test?dbname=tourism_dw",
-])
+@pytest.mark.parametrize(
+    "configured",
+    [
+        "postgresql+psycopg://tourism_dw_test_runner:test-only@127.0.0.1:5434/tourism_dw",
+        "postgresql+psycopg://tourism_app:test-only@127.0.0.1:5434/tourism_dw_test",
+        "postgresql+psycopg://tourism_dw_test_runner:test-only@127.0.0.1:5434/tourism_dw_test?dbname=tourism_dw",
+    ],
+)
 def test_integration_url_rejects_unsafe_targets(configured):
     with pytest.raises(ValueError, match="Use a postgresql\\+psycopg URL"):
         isolated_test_url(configured)
 
 
 def test_integration_url_accepts_dedicated_database():
-    url = isolated_test_url("postgresql+psycopg://tourism_dw_test_runner:test-only@127.0.0.1:5434/tourism_dw_test")
+    url = isolated_test_url(
+        "postgresql+psycopg://tourism_dw_test_runner:test-only@127.0.0.1:5434/tourism_dw_test"
+    )
     assert (url.database, url.username, url.port) == (POSTGRES_TEST_DATABASE, POSTGRES_TEST_ROLE, 5434)
 
 
-@pytest.mark.parametrize(("database", "active_role", "elevated", "owns_test_database", "allowed"), [
-    (POSTGRES_TEST_DATABASE, POSTGRES_TEST_ROLE, False, True, True),
-    ("tourism_dw", POSTGRES_TEST_ROLE, False, False, False),
-    (POSTGRES_TEST_DATABASE, "tourism_app", False, True, False),
-    (POSTGRES_TEST_DATABASE, POSTGRES_TEST_ROLE, True, True, False),
-    (POSTGRES_TEST_DATABASE, POSTGRES_TEST_ROLE, False, False, False),
-])
+@pytest.mark.parametrize(
+    ("database", "active_role", "elevated", "owns_test_database", "allowed"),
+    [
+        (POSTGRES_TEST_DATABASE, POSTGRES_TEST_ROLE, False, True, True),
+        ("tourism_dw", POSTGRES_TEST_ROLE, False, False, False),
+        (POSTGRES_TEST_DATABASE, "tourism_app", False, True, False),
+        (POSTGRES_TEST_DATABASE, POSTGRES_TEST_ROLE, True, True, False),
+        (POSTGRES_TEST_DATABASE, POSTGRES_TEST_ROLE, False, False, False),
+    ],
+)
 def test_integration_connection_guard(database, active_role, elevated, owns_test_database, allowed):
     dbapi = MagicMock()
     cursor = dbapi.cursor.return_value.__enter__.return_value
@@ -441,22 +628,44 @@ def test_postgresql_migrations_and_loading_in_separate_database(workspace_tmp_pa
         initialize(engine)
         assert initialize(engine) == []
         year = 2096
-        files = (weather_fixture(workspace_tmp_path, year), tourism_fixture(workspace_tmp_path, year),
-                 booking_fixture(workspace_tmp_path, year))
+        files = (
+            weather_fixture(workspace_tmp_path, year),
+            tourism_fixture(workspace_tmp_path, year),
+            booking_fixture(workspace_tmp_path, year),
+        )
         jobs = snapshot_jobs(files, year)
         tables = audit.load_tables(engine)
         assert audit.run_loading(engine, tables, "all", year, jobs, force=True) == 0
         assert audit.run_loading(engine, tables, "all", year, jobs) == 0
         bookings = tables["bookings"]
         with engine.connect() as conn:
-            assert conn.scalar(select(func.count()).select_from(bookings).where(
-                bookings.c.check_in_date.between(date(year, 1, 1), date(year, 12, 31)),
-            )) == 2
+            assert (
+                conn.scalar(
+                    select(func.count())
+                    .select_from(bookings)
+                    .where(
+                        bookings.c.check_in_date.between(date(year, 1, 1), date(year, 12, 31)),
+                    )
+                )
+                == 2
+            )
             runs, loads = tables["pipeline_runs"], tables["partition_loads"]
-            latest = conn.scalar(select(runs.c.run_id).where(runs.c.reporting_year == year)
-                                 .order_by(runs.c.started_at.desc()).limit(1))
-            assert conn.scalar(select(func.count()).select_from(loads).where(
-                loads.c.run_id == latest, loads.c.status == "SKIPPED",
-            )) == 3
+            latest = conn.scalar(
+                select(runs.c.run_id)
+                .where(runs.c.reporting_year == year)
+                .order_by(runs.c.started_at.desc())
+                .limit(1)
+            )
+            assert (
+                conn.scalar(
+                    select(func.count())
+                    .select_from(loads)
+                    .where(
+                        loads.c.run_id == latest,
+                        loads.c.status == "SKIPPED",
+                    )
+                )
+                == 3
+            )
     finally:
         engine.dispose()

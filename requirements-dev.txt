@@ -1,0 +1,6 @@
+# Day 09 quality tooling for Python 3.12.
+ruff==0.17.7
+pytest==9.2.0
+pytest-cov==7.1.0
+coverage==7.18.0
+pip-audit==2.10.1

@@ -18,7 +18,11 @@ def check_connection(client: BaseClient, bucket: str) -> str:
     client.list_buckets()
     key = f"{SMOKE_PREFIX}{uuid4().hex}.txt"
     uploaded = client.put_object(
-        Bucket=bucket, Key=key, Body=PAYLOAD, ContentType="text/plain", IfNoneMatch="*",
+        Bucket=bucket,
+        Key=key,
+        Body=PAYLOAD,
+        ContentType="text/plain",
+        IfNoneMatch="*",
     )
     etag = uploaded.get("ETag")
     if not etag:

@@ -8,16 +8,38 @@ from typing import Any
 
 from src.ingestion.generate_bookings import BOOKING_FIELDS, OUTPUT_DIR
 
-from .common import AuditDocument, InvalidSource, Job, RowBatch, Snapshot, SourceFile
-from .common import boolean, csv_rows, integer, iso_date, numeric, required_text
+from .common import (
+    AuditDocument,
+    InvalidSource,
+    Job,
+    RowBatch,
+    Snapshot,
+    SourceFile,
+    boolean,
+    csv_rows,
+    integer,
+    iso_date,
+    numeric,
+    required_text,
+)
 
-STATUS_PAIRS = {"scheduled": "not_due", "confirmed": "pending", "checked_in": "paid",
-                "completed": "paid", "cancelled": "not_charged", "no_show": "not_charged"}
+STATUS_PAIRS = {
+    "scheduled": "not_due",
+    "confirmed": "pending",
+    "checked_in": "paid",
+    "completed": "paid",
+    "cancelled": "not_charged",
+    "no_show": "not_charged",
+}
 
 
 def metadata_fields(metadata: dict[str, Any], year: int) -> tuple[int, dict[int, int], dict[str, str]]:
     """Verify the year, synthetic designation, declared files, and hotel catalog."""
-    if type(metadata.get("year")) is not int or metadata["year"] != year or metadata.get("is_synthetic") is not True:
+    if (
+        type(metadata.get("year")) is not int
+        or metadata["year"] != year
+        or metadata.get("is_synthetic") is not True
+    ):
         raise InvalidSource("Booking metadata must identify this check-in year as synthetic.")
     records = integer(metadata.get("record_count"), "record_count")
     if type(metadata.get("seed")) is not int or metadata["seed"] < 0:
@@ -54,7 +76,9 @@ def metadata_fields(metadata: dict[str, Any], year: int) -> tuple[int, dict[int,
     return records, months, hotels
 
 
-def booking_row(raw: dict[str, str], year: int, month: int, hotels: dict[str, str], source: SourceFile) -> dict[str, Any]:
+def booking_row(
+    raw: dict[str, str], year: int, month: int, hotels: dict[str, str], source: SourceFile
+) -> dict[str, Any]:
     """Convert the booking to database types and verify dates, amounts and identity."""
     dates = {name: iso_date(raw[name], name) for name in ("booking_date", "check_in_date", "check_out_date")}
     booked, check_in, check_out = dates.values()
@@ -71,15 +95,32 @@ def booking_row(raw: dict[str, str], year: int, month: int, hotels: dict[str, st
         context.prec = max(context.prec, len(rate.as_tuple().digits) + 30)
         if rate <= 0 or total != rate * counts["nights"] * counts["rooms"]:
             raise InvalidSource("Booking amount does not match a positive nightly rate, rooms and nights.")
-    labels = {name: required_text(raw[name], name) for name in (
-        "booking_id", "destination", "hotel_id", "country", "room_type", "booking_channel", "booking_status", "payment_status",
-    )}
+    labels = {
+        name: required_text(raw[name], name)
+        for name in (
+            "booking_id",
+            "destination",
+            "hotel_id",
+            "country",
+            "room_type",
+            "booking_channel",
+            "booking_status",
+            "payment_status",
+        )
+    }
     if hotels.get(labels["hotel_id"]) != labels["destination"]:
         raise InvalidSource("Booking hotel and destination disagree with the metadata catalog.")
     if STATUS_PAIRS.get(labels["booking_status"]) != labels["payment_status"]:
         raise InvalidSource("Booking and payment statuses disagree.")
-    return dict(labels, **dates, **counts, nightly_rate_usd=rate, total_amount_usd=total,
-                is_synthetic=True, source_file=source.name)
+    return dict(
+        labels,
+        **dates,
+        **counts,
+        nightly_rate_usd=rate,
+        total_amount_usd=total,
+        is_synthetic=True,
+        source_file=source.name,
+    )
 
 
 def read_bookings(directory: Path, year: int) -> Snapshot:
@@ -89,7 +130,9 @@ def read_bookings(directory: Path, year: int) -> Snapshot:
     expected = {directory / f"month={month:02d}" / "bookings.csv" for month in months}
     if set(directory.glob("month=*/bookings.csv")) != expected:
         raise InvalidSource("Booking files do not match the months declared in dataset metadata.")
-    sources = {month: SourceFile.read(directory / f"month={month:02d}" / "bookings.csv") for month in sorted(months)}
+    sources = {
+        month: SourceFile.read(directory / f"month={month:02d}" / "bookings.csv") for month in sorted(months)
+    }
     marker.verify_marker()
     rows = []
     identities = set()
@@ -103,9 +146,11 @@ def read_bookings(directory: Path, year: int) -> Snapshot:
                 raise InvalidSource("Booking snapshot contains a duplicate booking_id.")
             identities.add(row["booking_id"])
             rows.append(row)
-    return Snapshot((marker, *sources.values()), (
-        RowBatch("bookings", rows, dates=("check_in_date", date(year, 1, 1), date(year, 12, 31))),
-    ), AuditDocument("booking_dataset_metadata", marker, {"year": year, "record_count": records}))
+    return Snapshot(
+        (marker, *sources.values()),
+        (RowBatch("bookings", rows, dates=("check_in_date", date(year, 1, 1), date(year, 12, 31))),),
+        AuditDocument("booking_dataset_metadata", marker, {"year": year, "record_count": records}),
+    )
 
 
 def booking_jobs(year: int, root: Path = OUTPUT_DIR) -> list[Job]:
