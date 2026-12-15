@@ -12,15 +12,25 @@ class TestSnapshotChecks(unittest.TestCase):
     def setUp(self):
         self.year = 2024
         self.locations = {"ella"}
-        self.reading = dict(temperature_2m_max=None, temperature_2m_max_unit="°C",
-                            temperature_2m_min_unit="°C", precipitation_sum_unit="mm")
+        self.reading = dict(
+            temperature_2m_max=None,
+            temperature_2m_max_unit="°C",
+            temperature_2m_min_unit="°C",
+            precipitation_sum_unit="mm",
+        )
 
     def weather_jobs(self):
         jobs = []
         for month in range(1, 13):
             days = calendar.monthrange(self.year, month)[1]
             snapshot = Snapshot((), (RowBatch("weather_daily", [self.reading] * days),))
-            jobs.append(Job("weather", f"location=ella/year={self.year}/month={month:02d}", lambda value=snapshot: value))
+            jobs.append(
+                Job(
+                    "weather",
+                    f"location=ella/year={self.year}/month={month:02d}",
+                    lambda value=snapshot: value,
+                )
+            )
         return jobs
 
     def test_weather_requires_every_configured_location_month(self):
@@ -57,9 +67,13 @@ class TestSnapshotChecks(unittest.TestCase):
         with patch.object(checks, "get_engine", return_value=engine):
             with self.assertRaisesRegex(InvalidSource, "Failed checks: weather rows"):
                 checks.verify_warehouse(self.year, self.locations)
-        connection.exec_driver_sql.assert_called_once_with("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        connection.exec_driver_sql.assert_called_once_with(
+            "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
+        )
         params = connection.execute.call_args.args[1]
-        self.assertEqual((params["year"], params["weather_count"], params["location_ids"]), (2024, 366, ["ella"]))
+        self.assertEqual(
+            (params["year"], params["weather_count"], params["location_ids"]), (2024, 366, ["ella"])
+        )
         engine.dispose.assert_called_once()
 
 

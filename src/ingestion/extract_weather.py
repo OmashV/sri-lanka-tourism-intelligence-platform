@@ -74,9 +74,7 @@ def parse_date(value: str) -> date:
     try:
         parsed = date.fromisoformat(value)
     except ValueError:
-        raise argparse.ArgumentTypeError(
-            "expected a valid date in YYYY-MM-DD format"
-        ) from None
+        raise argparse.ArgumentTypeError("expected a valid date in YYYY-MM-DD format") from None
     if value != parsed.isoformat():
         raise argparse.ArgumentTypeError("expected a date in YYYY-MM-DD format")
     return parsed
@@ -123,9 +121,7 @@ def log_event(level: int, event: str, **fields: object) -> None:
     LOGGER.log(level, "%s", json.dumps(record))
 
 
-def validate_weather(
-    data: object, start_date: date, end_date: date
-) -> dict[str, list[str]]:
+def validate_weather(data: object, start_date: date, end_date: date) -> dict[str, list[str]]:
     """Validate the daily arrays and return the dates of null measurements."""
     if not isinstance(data, dict) or not isinstance(data.get("daily"), dict):
         raise ValueError("response is missing the daily object")
@@ -139,10 +135,7 @@ def validate_weather(
         raise ValueError("start date must be on or before end date")
     if len(dates) != expected_count:
         raise ValueError(f"daily.time has {len(dates)} records, expected {expected_count}")
-    expected_dates = [
-        (start_date + timedelta(days=offset)).isoformat()
-        for offset in range(expected_count)
-    ]
+    expected_dates = [(start_date + timedelta(days=offset)).isoformat() for offset in range(expected_count)]
     if dates != expected_dates:
         raise ValueError("daily.time must cover the requested range in order, one record per day")
 
@@ -158,9 +151,7 @@ def validate_weather(
         for day, value in zip(expected_dates, values):
             if value is None:
                 missing_dates.append(day)
-            elif type(value) not in (int, float) or (
-                isinstance(value, float) and not math.isfinite(value)
-            ):
+            elif type(value) not in (int, float) or (isinstance(value, float) and not math.isfinite(value)):
                 raise ValueError(f"daily.{field} has a non-numeric measurement on {day}")
         if missing_dates:
             missing[field] = missing_dates
@@ -168,9 +159,7 @@ def validate_weather(
     return missing
 
 
-def extract_weather(
-    session: requests.Session, location: Location, start_date: date, end_date: date
-) -> bytes:
+def extract_weather(session: requests.Session, location: Location, start_date: date, end_date: date) -> bytes:
     """Fetch and validate one partition, returning the original JSON body."""
     response = session.get(
         API_URL,
@@ -264,15 +253,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Parse CLI arguments, run the extraction, and return its process exit code."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--start-date", type=parse_date, default="2025-01-01",
+        "--start-date",
+        type=parse_date,
+        default="2025-01-01",
         help="first day, inclusive (default: %(default)s)",
     )
     parser.add_argument(
-        "--end-date", type=parse_date, default="2025-12-31",
+        "--end-date",
+        type=parse_date,
+        default="2025-12-31",
         help="last day, inclusive (default: %(default)s)",
     )
-    parser.add_argument("--output-dir", type=Path, default=OUTPUT_DIR,
-                        help="weather partition root (defaults to data/raw/weather)")
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=OUTPUT_DIR,
+        help="weather partition root (defaults to data/raw/weather)",
+    )
     args = parser.parse_args(argv)
     if args.start_date > args.end_date:
         parser.error("--start-date must be on or before --end-date")

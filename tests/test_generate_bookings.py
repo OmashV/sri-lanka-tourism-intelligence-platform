@@ -25,24 +25,61 @@ def tourism_root(workspace_tmp_path: Path) -> Path:
     for month in range(1, 13):
         partition = root / "year=2025" / f"month={month:02d}"
         partition.mkdir(parents=True)
-        base = {"year": 2025, "month": month, "arrivals_by_sea": 0, "region": "Asia & Pacific",
-                "subregion": "South Asia", "ytd_arrivals": 100_000 - 99 * month, "yoy_change_pct": -500}
-        distribution = [("India", "South Asia", 100 * month), ("China", "North East Asia", 70),
-                        ("Others", "South Asia", 20), ("Others", "North East Asia", 10)]
-        rows = [dict(base, country=country, total_arrivals=arrivals, arrivals_by_air=arrivals,
-                     subregion=subregion, is_other=str(country == "Others").lower())
-                for country, subregion, arrivals in distribution]
-        summary = dict(year=2025, month=month, total_arrivals=100 * (month + 1),
-                       summary_total_arrivals=100 * (month + 1), ytd_arrivals=100_000 - 99 * month)
-        checks = {name: dict(PASS=4, WARNING=0, ERROR=0) for name in (
-            "duplicate_detail", "detail_air_plus_sea", "national_detail_monthly", "national_monthly_summary",
-        )}
+        base = {
+            "year": 2025,
+            "month": month,
+            "arrivals_by_sea": 0,
+            "region": "Asia & Pacific",
+            "subregion": "South Asia",
+            "ytd_arrivals": 100_000 - 99 * month,
+            "yoy_change_pct": -500,
+        }
+        distribution = [
+            ("India", "South Asia", 100 * month),
+            ("China", "North East Asia", 70),
+            ("Others", "South Asia", 20),
+            ("Others", "North East Asia", 10),
+        ]
+        rows = [
+            dict(
+                base,
+                country=country,
+                total_arrivals=arrivals,
+                arrivals_by_air=arrivals,
+                subregion=subregion,
+                is_other=str(country == "Others").lower(),
+            )
+            for country, subregion, arrivals in distribution
+        ]
+        summary = dict(
+            year=2025,
+            month=month,
+            total_arrivals=100 * (month + 1),
+            summary_total_arrivals=100 * (month + 1),
+            ytd_arrivals=100_000 - 99 * month,
+        )
+        checks = {
+            name: dict(PASS=4, WARNING=0, ERROR=0)
+            for name in (
+                "duplicate_detail",
+                "detail_air_plus_sea",
+                "national_detail_monthly",
+                "national_monthly_summary",
+            )
+        }
         issues = []
         if month == 1:
             issues = [{"severity": "WARNING", "rule": "published_percentage"}]
             checks["published_percentage"] = dict(PASS=0, WARNING=1, ERROR=0)
-        report = dict(year=2025, month=month, status="WARNING" if issues else "PASS",
-                      detailed_record_count=len(rows), monthly_summary=summary, checks=checks, issues=issues)
+        report = dict(
+            year=2025,
+            month=month,
+            status="WARNING" if issues else "PASS",
+            detailed_record_count=len(rows),
+            monthly_summary=summary,
+            checks=checks,
+            issues=issues,
+        )
         write_csv(partition / "country_arrivals.csv", rows)
         write_csv(partition / "monthly_summary.csv", [summary])
         (partition / "data_quality_report.json").write_text(json.dumps(report), encoding="utf-8")
@@ -67,8 +104,11 @@ def read_dataset(root: Path) -> tuple[list[dict[str, str]], dict]:
 
 
 def snapshot(root: Path) -> dict[Path, bytes]:
-    return {path.relative_to(root): path.read_bytes() for path in root.rglob("*")
-            if path.suffix in {".csv", ".json"}}
+    return {
+        path.relative_to(root): path.read_bytes()
+        for path in root.rglob("*")
+        if path.suffix in {".csv", ".json"}
+    }
 
 
 def test_default_dataset_count_unique_ids_and_monthly_demand(tourism_root, workspace_tmp_path):
@@ -105,16 +145,33 @@ def test_default_dataset_count_unique_ids_and_monthly_demand(tourism_root, works
 def test_dates_amounts_and_statuses_follow_business_rules(tourism_root, workspace_tmp_path):
     output = workspace_tmp_path / "bookings"
     reference = date(2025, 7, 1)
-    assert bookings.main(cli_arguments(tourism_root, output, "--records", "3000",
-                                        "--reference-date", reference.isoformat())) == 0
+    assert (
+        bookings.main(
+            cli_arguments(
+                tourism_root, output, "--records", "3000", "--reference-date", reference.isoformat()
+            )
+        )
+        == 0
+    )
     rows, metadata = read_dataset(output)
     assert metadata["reference_date"] == reference.isoformat()
-    expected_payments = {"scheduled": "not_due", "confirmed": "pending", "checked_in": "paid",
-                         "completed": "paid", "cancelled": "not_charged", "no_show": "not_charged"}
+    expected_payments = {
+        "scheduled": "not_due",
+        "confirmed": "pending",
+        "checked_in": "paid",
+        "completed": "paid",
+        "cancelled": "not_charged",
+        "no_show": "not_charged",
+    }
     for row in rows:
-        booked, check_in, check_out = (date.fromisoformat(row[k]) for k in (
-            "booking_date", "check_in_date", "check_out_date",
-        ))
+        booked, check_in, check_out = (
+            date.fromisoformat(row[k])
+            for k in (
+                "booking_date",
+                "check_in_date",
+                "check_out_date",
+            )
+        )
         nights, room_count, guests = (int(row[k]) for k in ("nights", "rooms", "guests"))
         rate = Decimal(row["nightly_rate_usd"])
         assert check_in.year == 2025 and booked <= check_in < check_out
@@ -143,7 +200,9 @@ def test_configurable_destination_room_and_price_assumptions(tourism_root, works
     settings = workspace_tmp_path / "custom.json"
     settings.write_text(json.dumps(config), encoding="utf-8")
     output = workspace_tmp_path / "bookings"
-    assert bookings.main(cli_arguments(tourism_root, output, "--records", "400", "--config", str(settings))) == 0
+    assert (
+        bookings.main(cli_arguments(tourism_root, output, "--records", "400", "--config", str(settings))) == 0
+    )
     rows, metadata = read_dataset(output)
     assert metadata["simulation_config"] == config
     assert {r["room_type"] for r in rows} == {"deluxe"}
@@ -160,8 +219,19 @@ def test_same_seed_reproduces_the_csvs_and_metadata(tourism_root, workspace_tmp_
     assert snapshot(first) != snapshot(second)
 
 
-@pytest.mark.parametrize("defect", ["missing", "error", "critical_check", "critical_issue",
-                                    "unreviewed_warning", "wrong_period", "wrong_total", "duplicate"])
+@pytest.mark.parametrize(
+    "defect",
+    [
+        "missing",
+        "error",
+        "critical_check",
+        "critical_issue",
+        "unreviewed_warning",
+        "wrong_period",
+        "wrong_total",
+        "duplicate",
+    ],
+)
 def test_invalid_tourism_partitions_fail_before_publishing(tourism_root, workspace_tmp_path, caplog, defect):
     directory = tourism_root / "year=2025" / "month=02"
     marker = directory / "data_quality_report.json"

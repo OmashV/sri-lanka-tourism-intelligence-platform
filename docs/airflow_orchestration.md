@@ -128,19 +128,15 @@ and confirm `verify_warehouse` succeeds before using the refreshed marts.
 
 ## Isolated tests
 
-Run the Airflow SDK tests using the Airflow image and the preflight tests using
-the pipeline environment in that same image. These test commands use mock
-subprocesses and database connections. `--no-deps` skips starting service
-dependencies, and `airflow-init` supplies a service definition without the
-scheduler's warehouse credentials or source mounts.
+The main pytest suite includes the refresh and preflight checks in
+`airflow/tests/pipeline`. The Airflow image supplies the SDK for all four DAGs.
+The DAG tests use mocked subprocesses and run with the container network disabled.
+See the [test audit](test_coverage_audit.md) for environment setup and commands.
 
 ```powershell
-docker compose @airflowCompose run --rm --no-deps --entrypoint python airflow-init -m unittest discover -s /opt/airflow/tests -p test_tourism_snapshot_pipeline.py -v
-docker compose @airflowCompose run --rm --no-deps --entrypoint /opt/tourism/venvs/pipeline/bin/python airflow-init -m unittest discover -s /opt/airflow/tests -p test_snapshot_checks.py -v
-docker compose @airflowCompose run --rm --no-deps --entrypoint /opt/tourism/venvs/pipeline/bin/python airflow-init -m unittest discover -s /opt/airflow/tests -p test_refresh_inputs.py -v
+python -m pytest airflow/tests/pipeline -q
+docker run --rm --network none --entrypoint python tourism-airflow:3.4.0-python3.12 -m unittest discover -s /opt/airflow/tests -v
 ```
-
-The existing Windows `pytest tests/` command remains independent of Airflow.
 
 ## Day 08 data lake orchestration
 
@@ -199,9 +195,5 @@ unpaused. The replay condition matters because refresh mode writes to its
 own run directory and the lake DAG reads the configured replay mounts.
 The shipped DAGs have no automatic trigger.
 
-Run the DAG import and dependency tests in the core Airflow environment.
-They mock subprocess execution and reject network connections during import.
-
-```powershell
-docker compose @lakeCompose run --rm --no-deps --entrypoint python airflow-init -m unittest discover -s /opt/airflow/tests -p test_tourism_data_lake_pipeline.py -v
-```
+The [isolated DAG suite](#isolated-tests) includes the `tourism_data_lake_pipeline`
+graph, runtime parameters, shared pool and subprocess failure tests.

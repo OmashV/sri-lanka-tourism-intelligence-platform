@@ -12,7 +12,6 @@ from airflow.providers.standard.operators.empty import EmptyOperator
 from airflow.sdk import Param, dag, get_current_context, task
 from airflow.sdk.exceptions import AirflowFailException
 
-
 PROJECT = Path("/opt/tourism")
 PIPELINE_PYTHON = PROJECT / "venvs/pipeline/bin/python"
 DBT = PROJECT / "venvs/dbt/bin/dbt"
@@ -55,19 +54,30 @@ def source_args(dataset, mode):
 def validate_environment():
     """Confirm both subprocesses will use the same internal warehouse endpoint."""
     required = {
-        "DB_HOST": "postgres", "DBT_HOST": "postgres", "DB_PORT": "5432", "DBT_PORT": "5432",
-        "DBT_TARGET_PATH": (ARTIFACTS / "target").as_posix(), "DBT_LOG_PATH": (ARTIFACTS / "logs").as_posix(),
+        "DB_HOST": "postgres",
+        "DBT_HOST": "postgres",
+        "DB_PORT": "5432",
+        "DBT_PORT": "5432",
+        "DBT_TARGET_PATH": (ARTIFACTS / "target").as_posix(),
+        "DBT_LOG_PATH": (ARTIFACTS / "logs").as_posix(),
     }
     for name, expected in required.items():
         if os.environ.get(name) != expected:
             raise AirflowFailException(f"Set {name} from the Day 06 Compose scheduler configuration.")
-    for pipeline, dbt in (("POSTGRES_DB", "DBT_DATABASE"), ("POSTGRES_USER", "DBT_USER"),
-                          ("POSTGRES_PASSWORD", "DBT_ENV_SECRET_PASSWORD")):
+    for pipeline, dbt in (
+        ("POSTGRES_DB", "DBT_DATABASE"),
+        ("POSTGRES_USER", "DBT_USER"),
+        ("POSTGRES_PASSWORD", "DBT_ENV_SECRET_PASSWORD"),
+    ):
         if not os.environ.get(pipeline) or os.environ[pipeline] != os.environ.get(dbt):
-            raise AirflowFailException(f"The runtime settings {pipeline} and {dbt} must be present and match.")
+            raise AirflowFailException(
+                f"The runtime settings {pipeline} and {dbt} must be present and match."
+            )
     for executable in (PIPELINE_PYTHON, DBT):
         if not os.access(executable, os.X_OK):
-            raise AirflowFailException(f"Missing container executable {executable}. Rebuild the Airflow image.")
+            raise AirflowFailException(
+                f"Missing container executable {executable}. Rebuild the Airflow image."
+            )
     if not (DBT_PROJECT / "profiles.yml").is_file() or not os.access(ARTIFACTS, os.W_OK):
         raise AirflowFailException("The container needs its dbt profile and a writable artifacts directory.")
 
@@ -90,7 +100,9 @@ def run_command(operation, arguments, year, *, cwd=PROJECT, timeout, invalid_exi
 @task(do_xcom_push=False, execution_timeout=timedelta(minutes=1))
 def validate_configuration():
     year, force, mode = parameters()
-    LOGGER.info("Starting configuration validation for reporting year %s (mode=%s, force=%s)", year, mode, force)
+    LOGGER.info(
+        "Starting configuration validation for reporting year %s (mode=%s, force=%s)", year, mode, force
+    )
     validate_environment()
     LOGGER.info("Completed configuration validation for reporting year %s", year)
 
@@ -108,50 +120,114 @@ def stage_refresh_reports():
         raise AirflowFailException("Refresh needs a writable /opt/tourism/refresh volume.")
     workspace = refresh_workspace()
     LOGGER.info("Refresh workspace for %s: %s", year, workspace)
-    run_command("stage_refresh_reports", [PIPELINE_PYTHON.as_posix(), "-m", "src.ingestion.stage_tourism_reports",
-                "--year", str(year), "--output-dir", (workspace / "reports").as_posix()],
-                year, timeout=270, invalid_exit=2)
+    run_command(
+        "stage_refresh_reports",
+        [
+            PIPELINE_PYTHON.as_posix(),
+            "-m",
+            "src.ingestion.stage_tourism_reports",
+            "--year",
+            str(year),
+            "--output-dir",
+            (workspace / "reports").as_posix(),
+        ],
+        year,
+        timeout=270,
+        invalid_exit=2,
+    )
 
 
 @task(do_xcom_push=False, execution_timeout=timedelta(minutes=60))
 def refresh_weather():
     year, _, _ = parameters()
     output = refresh_workspace() / REFRESH_DIRS["weather"]
-    run_command("refresh_weather", [PIPELINE_PYTHON.as_posix(), "-m", "src.ingestion.extract_weather",
-                "--start-date", f"{year:04d}-01-01", "--end-date", f"{year:04d}-12-31", "--output-dir", output.as_posix()],
-                year, timeout=3570)
+    run_command(
+        "refresh_weather",
+        [
+            PIPELINE_PYTHON.as_posix(),
+            "-m",
+            "src.ingestion.extract_weather",
+            "--start-date",
+            f"{year:04d}-01-01",
+            "--end-date",
+            f"{year:04d}-12-31",
+            "--output-dir",
+            output.as_posix(),
+        ],
+        year,
+        timeout=3570,
+    )
 
 
 @task(do_xcom_push=False, execution_timeout=timedelta(minutes=15))
 def extract_refresh_tourism():
     year, _, _ = parameters()
     workspace = refresh_workspace()
-    run_command("extract_refresh_tourism", [PIPELINE_PYTHON.as_posix(), "-m", "src.ingestion.extract_tourism",
-                "--year", str(year), "--raw-dir", (workspace / "reports").as_posix(),
-                "--output-dir", (workspace / REFRESH_DIRS["tourism"]).as_posix()], year, timeout=870)
+    run_command(
+        "extract_refresh_tourism",
+        [
+            PIPELINE_PYTHON.as_posix(),
+            "-m",
+            "src.ingestion.extract_tourism",
+            "--year",
+            str(year),
+            "--raw-dir",
+            (workspace / "reports").as_posix(),
+            "--output-dir",
+            (workspace / REFRESH_DIRS["tourism"]).as_posix(),
+        ],
+        year,
+        timeout=870,
+    )
 
 
 @task(do_xcom_push=False, execution_timeout=timedelta(minutes=5))
 def generate_refresh_bookings():
     year, _, _ = parameters()
     workspace = refresh_workspace()
-    run_command("generate_refresh_bookings", [PIPELINE_PYTHON.as_posix(), "-m", "src.ingestion.generate_bookings",
-                "--year", str(year), "--records", "10000", "--seed", "42",
-                "--tourism-dir", (workspace / REFRESH_DIRS["tourism"]).as_posix(),
-                "--output-dir", (workspace / REFRESH_DIRS["bookings"]).as_posix()], year, timeout=270)
+    run_command(
+        "generate_refresh_bookings",
+        [
+            PIPELINE_PYTHON.as_posix(),
+            "-m",
+            "src.ingestion.generate_bookings",
+            "--year",
+            str(year),
+            "--records",
+            "10000",
+            "--seed",
+            "42",
+            "--tourism-dir",
+            (workspace / REFRESH_DIRS["tourism"]).as_posix(),
+            "--output-dir",
+            (workspace / REFRESH_DIRS["bookings"]).as_posix(),
+        ],
+        year,
+        timeout=270,
+    )
 
 
 @task(do_xcom_push=False, execution_timeout=timedelta(minutes=5))
 def validate_dataset(dataset):
     year, _, mode = parameters()
     arguments = [PIPELINE_PYTHON.as_posix(), "-m", "src.loading.snapshot_checks", dataset, str(year)]
-    run_command(f"validate_{dataset}", arguments + source_args(dataset, mode), year, timeout=270, invalid_exit=2)
+    run_command(
+        f"validate_{dataset}", arguments + source_args(dataset, mode), year, timeout=270, invalid_exit=2
+    )
 
 
 @task(do_xcom_push=False, retries=2, execution_timeout=timedelta(minutes=15), pool="tourism_warehouse")
 def load_dataset(dataset):
     year, force, mode = parameters()
-    arguments = [PIPELINE_PYTHON.as_posix(), "-m", "src.loading.load_data", "--dataset", dataset, "--year", str(year)]
+    arguments = [
+        PIPELINE_PYTHON.as_posix(),
+        "-m",
+        "src.loading.load_data",
+        "--dataset",
+        dataset,
+        "--year",
+        str(year),
+    ]
     if force:
         arguments.append("--force")
     run_command(f"load_{dataset}", arguments + source_args(dataset, mode), year, timeout=870)
@@ -160,8 +236,13 @@ def load_dataset(dataset):
 @task(do_xcom_push=False, execution_timeout=timedelta(minutes=30))
 def run_dbt(command, timeout):
     year, _, _ = parameters()
-    run_command(f"dbt_{command}", [DBT.as_posix(), command, "--profiles-dir", ".", "--target", "local"],
-                year, cwd=DBT_PROJECT, timeout=timeout)
+    run_command(
+        f"dbt_{command}",
+        [DBT.as_posix(), command, "--profiles-dir", ".", "--target", "local"],
+        year,
+        cwd=DBT_PROJECT,
+        timeout=timeout,
+    )
 
 
 @task(do_xcom_push=False, retries=2, execution_timeout=timedelta(minutes=5))
@@ -188,9 +269,13 @@ def pipeline_complete():
     is_paused_upon_creation=True,
     default_args={"retries": 0, "retry_delay": timedelta(minutes=5)},
     params={
-        "year": Param(2025, type="integer", minimum=MIN_YEAR, maximum=MAX_YEAR, description="Snapshot reporting year."),
+        "year": Param(
+            2025, type="integer", minimum=MIN_YEAR, maximum=MAX_YEAR, description="Snapshot reporting year."
+        ),
         "force": Param(False, type="boolean", description="Reload unchanged source partitions."),
-        "mode": Param("replay", enum=list(MODES), type="string", description="Use validated inputs or refresh sources."),
+        "mode": Param(
+            "replay", enum=list(MODES), type="string", description="Use validated inputs or refresh sources."
+        ),
     },
     tags=["tourism", "data-engineering", "postgres", "dbt"],
 )
@@ -207,7 +292,9 @@ def snapshot_pipeline():
     ready = EmptyOperator(task_id="inputs_ready", trigger_rule="none_failed_min_one_success")
     validations = [validate_dataset.override(task_id=f"validate_{name}")(name) for name in DATASETS]
     loads = [load_dataset.override(task_id=f"load_{name}")(name) for name in DATASETS]
-    debug = run_dbt.override(task_id="dbt_debug", retries=2, execution_timeout=timedelta(minutes=3))("debug", 150)
+    debug = run_dbt.override(task_id="dbt_debug", retries=2, execution_timeout=timedelta(minutes=3))(
+        "debug", 150
+    )
     build = run_dbt.override(task_id="dbt_build", pool="tourism_warehouse", pool_slots=3)("build", 1770)
 
     start >> config >> route >> [replay, staged_reports]

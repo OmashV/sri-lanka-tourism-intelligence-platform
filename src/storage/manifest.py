@@ -23,8 +23,9 @@ FORMATS = {
 def object_key(*parts: str) -> str:
     """Use portable, relative S3 keys and reject traversal and ambiguous segments."""
     segments = "/".join(parts).replace("\\", "/").split("/")
-    if not all(segment not in {".", ".."} and re.fullmatch(r"[A-Za-z0-9_.=-]+", segment)
-               for segment in segments):
+    if not all(
+        segment not in {".", ".."} and re.fullmatch(r"[A-Za-z0-9_.=-]+", segment) for segment in segments
+    ):
         raise ValueError("Object keys require safe relative path segments.")
     key = "/".join(segments)
     if len(key) > 1024:
@@ -54,7 +55,9 @@ class Entry:
             raise ValueError("Manifest row count must be a nonnegative integer.")
         if self.format in {"csv", "parquet"} and self.rows is None:
             raise ValueError("Tabular manifest entry is missing a row count.")
-        if self.path != object_key(self.path) or self.key != content_key(self.dataset, self.path, self.sha256):
+        if self.path != object_key(self.path) or self.key != content_key(
+            self.dataset, self.path, self.sha256
+        ):
             raise ValueError("Manifest entry does not use a canonical content key.")
         if not isinstance(self.lineage, str) or not self.lineage or type(self.synthetic) is not bool:
             raise ValueError("Manifest entry is missing lineage or synthetic designation.")
@@ -91,30 +94,59 @@ class Manifest:
 
     def __post_init__(self) -> None:
         timestamp = datetime.fromisoformat(self.published_at)
-        if (type(self.year) is not int or not 1000 <= self.year <= 9998 or
-                timestamp.utcoffset() != timezone.utc.utcoffset(None)):
+        if (
+            type(self.year) is not int
+            or not 1000 <= self.year <= 9998
+            or timestamp.utcoffset() != timezone.utc.utcoffset(None)
+        ):
             raise ValueError("Manifest year, timestamp or identifier is invalid.")
         manifest_key(self.year, self.snapshot_id)
         datetime.strptime(self.snapshot_id.split("-", 1)[0], "%Y%m%dT%H%M%S%fZ")
-        if not self.locations or self.locations != tuple(sorted(set(self.locations))) or any(
-            not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", item) for item in self.locations
+        if (
+            not self.locations
+            or self.locations != tuple(sorted(set(self.locations)))
+            or any(not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", item) for item in self.locations)
         ):
             raise ValueError("Manifest must identify a unique set of configured locations.")
         unique = {(item.dataset, item.path) for item in self.entries}
-        if not unique or len(unique) != len(self.entries) or set(self.schemas) != {dataset for dataset, _ in unique}:
+        if (
+            not unique
+            or len(unique) != len(self.entries)
+            or set(self.schemas) != {dataset for dataset, _ in unique}
+        ):
             raise ValueError("Manifest entries or schema inventory are incomplete or duplicated.")
 
     @classmethod
-    def create(cls, year: int, locations: tuple[str, ...], schemas: dict, metrics: dict,
-               entries: list[Entry], *, snapshot_id: str | None = None):
+    def create(
+        cls,
+        year: int,
+        locations: tuple[str, ...],
+        schemas: dict,
+        metrics: dict,
+        entries: list[Entry],
+        *,
+        snapshot_id: str | None = None,
+    ):
         timestamp = datetime.now(timezone.utc)
         snapshot_id = snapshot_id or new_snapshot_id(timestamp)
-        return cls(year, snapshot_id, timestamp.isoformat(), locations, schemas, metrics,
-                   tuple(sorted(entries, key=lambda item: (item.dataset, item.path))))
+        return cls(
+            year,
+            snapshot_id,
+            timestamp.isoformat(),
+            locations,
+            schemas,
+            metrics,
+            tuple(sorted(entries, key=lambda item: (item.dataset, item.path))),
+        )
 
     def encode(self) -> bytes:
-        data = json.dumps({"version": 1, **asdict(self)}, ensure_ascii=True, allow_nan=False,
-                          separators=(",", ":"), sort_keys=True).encode("ascii")
+        data = json.dumps(
+            {"version": 1, **asdict(self)},
+            ensure_ascii=True,
+            allow_nan=False,
+            separators=(",", ":"),
+            sort_keys=True,
+        ).encode("ascii")
         if len(data) > MANIFEST_LIMIT:
             raise ValueError("Snapshot manifest exceeds the size limit.")
         return data
@@ -137,8 +169,9 @@ class Manifest:
 def commit_manifest(client: BaseClient, gold_bucket: str, manifest: Manifest) -> str:
     key = manifest_key(manifest.year, manifest.snapshot_id)
     try:
-        client.put_object(Bucket=gold_bucket, Key=key, Body=manifest.encode(),
-                          ContentType=FORMATS["json"], IfNoneMatch="*")
+        client.put_object(
+            Bucket=gold_bucket, Key=key, Body=manifest.encode(), ContentType=FORMATS["json"], IfNoneMatch="*"
+        )
     except ClientError as error:
         # An earlier attempt can have committed before its response was lost.
         if error.response["Error"]["Code"] not in {"412", "PreconditionFailed"}:
@@ -152,16 +185,23 @@ def read_manifest(client: BaseClient, gold_bucket: str, year: int, snapshot_id: 
     if snapshot_id is None:
         prefix = manifest_prefix(year)
         paginator = client.get_paginator("list_objects_v2")
-        objects = (item for page in paginator.paginate(Bucket=gold_bucket, Prefix=prefix)
-                   for item in page.get("Contents", ()))
+        objects = (
+            item
+            for page in paginator.paginate(Bucket=gold_bucket, Prefix=prefix)
+            for item in page.get("Contents", ())
+        )
         latest = max(
-            (item for item in objects
-             if item["Key"].endswith(".json") and SNAPSHOT_ID.fullmatch(item["Key"][len(prefix):-5])),
-            key=lambda item: (item["LastModified"], item["Key"]), default=None,
+            (
+                item
+                for item in objects
+                if item["Key"].endswith(".json") and SNAPSHOT_ID.fullmatch(item["Key"][len(prefix) : -5])
+            ),
+            key=lambda item: (item["LastModified"], item["Key"]),
+            default=None,
         )
         if latest is None:
             raise ValueError(f"No completed snapshot for {year}.")
-        snapshot_id = latest["Key"][len(prefix):-5]
+        snapshot_id = latest["Key"][len(prefix) : -5]
     key = manifest_key(year, snapshot_id)
     with client.get_object(Bucket=gold_bucket, Key=key)["Body"] as body:
         manifest = Manifest.decode(body.read(MANIFEST_LIMIT + 1))

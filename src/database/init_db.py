@@ -29,7 +29,9 @@ def initialize(engine: Engine, directory: Path = MIGRATIONS) -> list[str]:
                 applied_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
         """)
-        known = dict(conn.execute(text("SELECT version, source_sha256 FROM audit.schema_migrations")).tuples().all())
+        known = dict(
+            conn.execute(text("SELECT version, source_sha256 FROM audit.schema_migrations")).tuples().all()
+        )
         if known.keys() - {path.name for path in files}:
             raise ValueError("One or more applied migrations are missing or renamed.")
         for path in files:
@@ -41,8 +43,10 @@ def initialize(engine: Engine, directory: Path = MIGRATIONS) -> list[str]:
                 continue
             # Psycopg accepts a batch of static DDL statements with no bound parameters.
             conn.exec_driver_sql(sql, execution_options={"no_parameters": True})
-            conn.execute(text("INSERT INTO audit.schema_migrations (version, source_sha256) VALUES (:version, :sha)"),
-                         {"version": path.name, "sha": digest})
+            conn.execute(
+                text("INSERT INTO audit.schema_migrations (version, source_sha256) VALUES (:version, :sha)"),
+                {"version": path.name, "sha": digest},
+            )
             applied.append(path.name)
     return applied
 

@@ -1,0 +1,44 @@
+services:
+  postgres:
+    image: postgres:17
+    network_mode: service:seaweedfs
+    depends_on:
+      seaweedfs:
+        condition: service_healthy
+    environment:
+      POSTGRES_USER: tourism_ci_admin
+      POSTGRES_PASSWORD: ci-disposable-admin
+      POSTGRES_DB: postgres
+    tmpfs:
+      - /var/lib/postgresql/data
+    volumes:
+      - ./init_e2e.sql:/docker-entrypoint-initdb.d/01-e2e.sql:ro
+    healthcheck:
+      test: [CMD, pg_isready, -q, -h, 127.0.0.1, -U, tourism_lake_ci_runner, -d, tourism_lake_ci]
+      interval: 2s
+      timeout: 4s
+      retries: 30
+      start_period: 5s
+
+  storage-tests:
+    pull_policy: never
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: [/storage-integration/check_unittest_suite.py, /storage-integration, '4']
+    environment:
+      PYTHONPATH: /opt/tourism:/opt/tourism/scripts/ci
+      TOURISM_DISPOSABLE_LAKE: '1'
+      DB_HOST: 127.0.0.1
+      DB_PORT: '5432'
+      POSTGRES_DB: tourism_lake_ci
+      POSTGRES_USER: tourism_lake_ci_runner
+      POSTGRES_PASSWORD: ci-disposable-runner
+    volumes:
+      - ./snapshot_fixture.py:/storage-integration/snapshot_fixture.py:ro
+      - ./test_warehouse_to_lake.py:/storage-integration/test_warehouse_to_lake.py:ro
+      - ../../scripts/ci/check_unittest_suite.py:/storage-integration/check_unittest_suite.py:ro
+      - ../../scripts/ci/run_database_check.py:/opt/tourism/scripts/ci/run_database_check.py:ro
+      - ../../scripts/ci/run_quality_checks.py:/opt/tourism/scripts/ci/run_quality_checks.py:ro
+      - ../../sql/migrations:/opt/tourism/sql/migrations:ro
+      - ../../src/database/init_db.py:/opt/tourism/src/database/init_db.py:ro

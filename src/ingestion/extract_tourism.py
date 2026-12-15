@@ -24,15 +24,35 @@ from pdfplumber.page import Page
 from pdfplumber.table import Table
 
 if __package__:
-    from .tourism_paths import DEFAULT_TOURISM_OUTPUT_DIR, LEGACY_TOURISM_DIR, PROJECT_ROOT, resolve_tourism_output_dir
+    from .tourism_paths import (
+        DEFAULT_TOURISM_OUTPUT_DIR,
+        LEGACY_TOURISM_DIR,
+        PROJECT_ROOT,
+        resolve_tourism_output_dir,
+    )
 else:
-    from tourism_paths import DEFAULT_TOURISM_OUTPUT_DIR, LEGACY_TOURISM_DIR, PROJECT_ROOT, resolve_tourism_output_dir
+    from tourism_paths import (
+        DEFAULT_TOURISM_OUTPUT_DIR,
+        LEGACY_TOURISM_DIR,
+        PROJECT_ROOT,
+        resolve_tourism_output_dir,
+    )
 
 RAW_DIR = PROJECT_ROOT / "data" / "raw" / "tourism"
 LOGGER = logging.getLogger(__name__)
 MONTHS = (
-    "January", "February", "March", "April", "May", "June", "July", "August",
-    "September", "October", "November", "December",
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
 )
 MONTH_NUMBER = {name.lower(): index for index, name in enumerate(MONTHS, 1)}
 PERIOD = re.compile(r"(" + "|".join(MONTH_NUMBER) + r")(\d{4})")
@@ -43,22 +63,90 @@ SUBREGIONS = {
     "Americas": ("North America", "Caribbean & Central America", "South America"),
     "Africa": ("North Africa", "Sub-Saharan Africa"),
     "Asia & Pacific": ("North East Asia", "South East Asia", "Oceania", "South Asia"),
-    "Europe": ("Northern Europe", "Western Europe", "Central/Eastern Europe",
-               "Southern/Mediterranean Europe"),
+    "Europe": (
+        "Northern Europe",
+        "Western Europe",
+        "Central/Eastern Europe",
+        "Southern/Mediterranean Europe",
+    ),
     "Middle East": (),
 }
 COUNTRIES = (
-    "Afghanistan", "Argentina", "Australia", "Austria", "Bahrain", "Bangladesh",
-    "Belarus", "Belgium", "Bhutan", "Brazil", "Cambodia", "Canada", "Chile", "China",
-    "Colombia", "Costa Rica", "Czech Republic", "Denmark", "Egypt", "Estonia", "Finland",
-    "France", "Germany", "Greece", "Hungary", "India", "Indonesia", "Iran", "Iraq",
-    "Israel", "Italy", "Jamaica", "Japan", "Jordan", "Kazakhstan", "Kenya", "Kuwait",
-    "Lebanon", "Lithuania", "Malaysia", "Maldives", "Mauritius", "Mexico", "Morocco",
-    "Myanmar", "Nepal", "Netherlands", "New Zealand", "Nigeria", "Norway", "Oman",
-    "Pakistan", "Philippines", "Poland", "Portugal", "Qatar", "Romania", "Russia",
-    "Saudi Arabia", "Singapore", "Slovakia", "South Africa", "South Korea", "Spain",
-    "Sudan", "Sweden", "Switzerland", "Thailand", "Turkey", "Ukraine",
-    "United Arab Emirates", "United Kingdom", "United States", "Vietnam", "Others",
+    "Afghanistan",
+    "Argentina",
+    "Australia",
+    "Austria",
+    "Bahrain",
+    "Bangladesh",
+    "Belarus",
+    "Belgium",
+    "Bhutan",
+    "Brazil",
+    "Cambodia",
+    "Canada",
+    "Chile",
+    "China",
+    "Colombia",
+    "Costa Rica",
+    "Czech Republic",
+    "Denmark",
+    "Egypt",
+    "Estonia",
+    "Finland",
+    "France",
+    "Germany",
+    "Greece",
+    "Hungary",
+    "India",
+    "Indonesia",
+    "Iran",
+    "Iraq",
+    "Israel",
+    "Italy",
+    "Jamaica",
+    "Japan",
+    "Jordan",
+    "Kazakhstan",
+    "Kenya",
+    "Kuwait",
+    "Lebanon",
+    "Lithuania",
+    "Malaysia",
+    "Maldives",
+    "Mauritius",
+    "Mexico",
+    "Morocco",
+    "Myanmar",
+    "Nepal",
+    "Netherlands",
+    "New Zealand",
+    "Nigeria",
+    "Norway",
+    "Oman",
+    "Pakistan",
+    "Philippines",
+    "Poland",
+    "Portugal",
+    "Qatar",
+    "Romania",
+    "Russia",
+    "Saudi Arabia",
+    "Singapore",
+    "Slovakia",
+    "South Africa",
+    "South Korea",
+    "Spain",
+    "Sudan",
+    "Sweden",
+    "Switzerland",
+    "Thailand",
+    "Turkey",
+    "Ukraine",
+    "United Arab Emirates",
+    "United Kingdom",
+    "United States",
+    "Vietnam",
+    "Others",
 )
 
 
@@ -69,8 +157,7 @@ def label_key(value: str) -> str:
 
 LABELS = {
     label_key(name): name
-    for name in (*REGIONS, *(s for values in SUBREGIONS.values() for s in values),
-                 *COUNTRIES, "Total")
+    for name in (*REGIONS, *(s for values in SUBREGIONS.values() for s in values), *COUNTRIES, "Total")
 }
 LABELS.update({"northereurope": "Northern Europe", "russianfederation": "Russia"})
 MISSING = {"", "-", "–", "—", "−", "_", "n/a"}
@@ -125,13 +212,28 @@ METRIC_FIELDS = tuple(Metrics.__dataclass_fields__)
 COUNT_FIELDS = tuple(name for name in METRIC_FIELDS if not name.endswith("_pct"))
 MONTHLY_FIELDS = COUNT_FIELDS[:3]
 COUNTRY_FIELDS = (
-    "year", "month", "region", "subregion", "country", *METRIC_FIELDS,
-    "is_other", "source_country_name", "source_file", "source_page",
+    "year",
+    "month",
+    "region",
+    "subregion",
+    "country",
+    *METRIC_FIELDS,
+    "is_other",
+    "source_country_name",
+    "source_file",
+    "source_page",
 )
 SUMMARY_FIELDS = (
-    "year", "month", *METRIC_FIELDS, "ytd_derived_from_monthly",
-    "summary_total_arrivals", "summary_previous_year_arrivals", "summary_yoy_change_pct",
-    "source_file", "source_page", "summary_source_page",
+    "year",
+    "month",
+    *METRIC_FIELDS,
+    "ytd_derived_from_monthly",
+    "summary_total_arrivals",
+    "summary_previous_year_arrivals",
+    "summary_yoy_change_pct",
+    "source_file",
+    "source_page",
+    "summary_source_page",
 )
 COUNTRY_CSV = "country_arrivals.csv"
 SUMMARY_CSV = "monthly_summary.csv"
@@ -211,8 +313,15 @@ class Quality:
             return Severity.ERROR
         return Severity.WARNING if self.issues else Severity.PASS
 
-    def record(self, rule: str, ok: bool, severity: Severity, observed: object,
-               expected: object, source: CellRow | int | None = None) -> None:
+    def record(
+        self,
+        rule: str,
+        ok: bool,
+        severity: Severity,
+        observed: object,
+        expected: object,
+        source: CellRow | int | None = None,
+    ) -> None:
         """Count a check and record its evidence when the comparison fails."""
         self.checks[rule][Severity.PASS if ok else severity] += 1
         if ok:
@@ -220,8 +329,9 @@ class Quality:
         location: dict[str, object] = {"file": self.partition.source_file, "page": source}
         if isinstance(source, CellRow):
             location.update(page=source.page, row=source.label, top=round(source.top, 2))
-        self.issues.append(dict(severity=severity, rule=rule, observed=observed,
-                                expected=expected, source_location=location))
+        self.issues.append(
+            dict(severity=severity, rule=rule, observed=observed, expected=expected, source_location=location)
+        )
 
 
 Box = tuple[float, float, float, float]
@@ -239,15 +349,22 @@ class Layout:
 
 def grid_rows(table: Table) -> list[list[tuple[Box, str]]]:
     """Return extracted cell text alongside physical bounding boxes."""
-    return [[(box, text or "") for box, text in zip(row.cells, values) if box]
-            for row, values in zip(table.rows, table.extract())]
+    return [
+        [(box, text or "") for box, text in zip(row.cells, values) if box]
+        for row, values in zip(table.rows, table.extract())
+    ]
 
 
 def read_box(page: Page, box: Box, *, numeric: bool = False) -> str:
     """Read glyphs by center so a physical cell spanning columns can be split."""
     x0, top, x1, bottom = box
-    chars = [c for c in page.chars if c["size"] >= 4 and x0 <= (c["x0"] + c["x1"]) / 2 < x1
-             and top <= (c["top"] + c["bottom"]) / 2 < bottom]
+    chars = [
+        c
+        for c in page.chars
+        if c["size"] >= 4
+        and x0 <= (c["x0"] + c["x1"]) / 2 < x1
+        and top <= (c["top"] + c["bottom"]) / 2 < bottom
+    ]
     if numeric:
         # Some pages contain space glyphs overlaid on the actual digits. Recover
         # token boundaries from physical spacing within this logical column.
@@ -270,30 +387,33 @@ def country_layout(table: Table, rows: list[list[tuple[Box, str]]]) -> Layout | 
             continue
         air, sea, total = (roles[role] for role in ("byair", "bysea", "total"))
         upper = [cell for header_row in rows[:index] for cell in header_row if cell[1]]
-        comparison = sorted((box, label_key(text)) for box, text in upper
-                            if box[0] >= total[2] - 1)
+        comparison = sorted((box, label_key(text)) for box, text in upper if box[0] >= total[2] - 1)
         headers = [text for _, text in comparison]
         if len(headers) not in (2, 5) or "touristarrivals" not in headers[0]:
             continue
         if "upto" in headers[0] or "change" not in headers[1]:
             continue
         if len(headers) == 5 and not (
-            all("touristarrivalsupto" in text for text in headers[2:4])
-            and "changeupto" in headers[4]
+            all("touristarrivalsupto" in text for text in headers[2:4]) and "changeupto" in headers[4]
         ):
             continue
-        periods = [label_key(text) for box, text in upper
-                   if abs(box[0] - air[0]) < 2 and abs(box[2] - total[2]) < 2]
+        periods = [
+            label_key(text) for box, text in upper if abs(box[0] - air[0]) < 2 and abs(box[2] - total[2]) < 2
+        ]
         previous = re.search(r"\d{4}$", headers[0])
-        edges = (table.bbox[0], air[0], sea[0], total[0],
-                 *(box[0] for box, _ in comparison), table.bbox[2])
-        return Layout(edges, total[3], next((p for p in periods if PERIOD.fullmatch(p)), None),
-                      previous[0] if previous else None)
+        edges = (table.bbox[0], air[0], sea[0], total[0], *(box[0] for box, _ in comparison), table.bbox[2])
+        return Layout(
+            edges,
+            total[3],
+            next((p for p in periods if PERIOD.fullmatch(p)), None),
+            previous[0] if previous else None,
+        )
     return None
 
 
-def normalize_grid(page: Page, table: Table, rows: list[list[tuple[Box, str]]],
-                   layout: Layout, label_column: int = 0) -> Iterator[CellRow]:
+def normalize_grid(
+    page: Page, table: Table, rows: list[list[tuple[Box, str]]], layout: Layout, label_column: int = 0
+) -> Iterator[CellRow]:
     """Project grid cells into header bands and recover split or spanning cells."""
     columns = list(zip(layout.edges, layout.edges[1:]))
     data_rows = []
@@ -314,8 +434,11 @@ def normalize_grid(page: Page, table: Table, rows: list[list[tuple[Box, str]]],
         for column, (x0, x1) in enumerate(columns):
             if column == label_column:
                 continue
-            physical = [(box, value) for box, value in row if box[1] >= layout.body_top - 1
-                        and box[0] < x1 - 1 and box[2] > x0 + 1]
+            physical = [
+                (box, value)
+                for box, value in row
+                if box[1] >= layout.body_top - 1 and box[0] < x1 - 1 and box[2] > x0 + 1
+            ]
             if len(physical) == 1:
                 box, value = physical[0]
                 if box[0] >= x0 - 1 and box[2] <= x1 + 1 and not re.search(r"\s", value):
@@ -342,16 +465,23 @@ def read_summary(page: Page, tables: Sequence[Table]) -> tuple[str, str, list[Ce
         for row in rows:
             titles = [(box, label_key(value)) for box, value in row if value]
             names = [title for _, title in titles]
-            if (len(names) != 4 or names[0] != "month"
-                    or not all(re.fullmatch(r"\d{4}", year) for year in names[1:3])):
+            if (
+                len(names) != 4
+                or names[0] != "month"
+                or not all(re.fullmatch(r"\d{4}", year) for year in names[1:3])
+            ):
                 continue
             # Header cells may be inset within their true columns. Midpoints between
             # their edges reconstruct the separators without borrowing values from charts.
-            edges = (table.bbox[0], *((a[2] + b[0]) / 2 for (a, _), (b, _) in zip(titles, titles[1:])),
-                     table.bbox[2])
+            edges = (
+                table.bbox[0],
+                *((a[2] + b[0]) / 2 for (a, _), (b, _) in zip(titles, titles[1:])),
+                table.bbox[2],
+            )
             layout = Layout(edges, max(box[3] for box, _ in titles))
-            if "change" not in label_key(read_box(page, (edges[3], titles[0][0][1],
-                                                         edges[4], layout.body_top))):
+            if "change" not in label_key(
+                read_box(page, (edges[3], titles[0][0][1], edges[4], layout.body_top))
+            ):
                 continue
             return names[2], names[1], list(normalize_grid(page, table, rows, layout))
     return None
@@ -362,13 +492,15 @@ def read_top_markets(page: Page, tables: Sequence[Table]) -> list[CellRow]:
     for table in tables:
         rows = grid_rows(table)
         for row in rows:
-            roles = {label_key(text): box for box, text in sorted(
-                row, key=lambda cell: cell[0][2] - cell[0][0]) if text}
+            roles = {
+                label_key(text): box
+                for box, text in sorted(row, key=lambda cell: cell[0][2] - cell[0][0])
+                if text
+            }
             if not {"byair", "bysea", "total"} <= roles.keys():
                 continue
             air, sea, total = (roles[role] for role in ("byair", "bysea", "total"))
-            headers = [(box, label_key(value)) for upper in rows for box, value in upper
-                       if box[1] < total[3]]
+            headers = [(box, label_key(value)) for upper in rows for box, value in upper if box[1] < total[3]]
             names = [box for box, value in headers if value == "countryofresidence"]
             if not names or not any(value == "rank" for _, value in headers):
                 continue
@@ -394,16 +526,23 @@ class Report:
     top_markets: list[CellRow] = field(default_factory=list)
 
 
-def read_value(value: str, name: str, source: CellRow, quality: Quality,
-               severity: Severity) -> int | Decimal | None:
+def read_value(
+    value: str, name: str, source: CellRow, quality: Quality, severity: Severity
+) -> int | Decimal | None:
     """Validate numeric syntax and report malformed cells with their location."""
     try:
         parser = parse_percentage if name.endswith("_pct") else parse_count
         result = parser(value)
     except ValueError:
         result = None
-        quality.record("numeric_format", False, severity, {name: value},
-                       "one printed number or a missing-value marker", source)
+        quality.record(
+            "numeric_format",
+            False,
+            severity,
+            {name: value},
+            "one printed number or a missing-value marker",
+            source,
+        )
     return result
 
 
@@ -412,12 +551,15 @@ def read_metrics(row: CellRow, kind: str, quality: Quality) -> Metrics:
     values = {}
     for name, value in zip(METRIC_FIELDS, row.values, strict=len(row.values) == 8):
         is_critical = kind in {"detail", "national"} and name in MONTHLY_FIELDS
-        values[name] = read_value(value, name, row, quality,
-                                  Severity.ERROR if is_critical else Severity.WARNING)
+        values[name] = read_value(
+            value, name, row, quality, Severity.ERROR if is_critical else Severity.WARNING
+        )
     if len(row.values) == 5 and quality.partition.month == 1:
-        values.update(ytd_arrivals=values["total_arrivals"],
-                      previous_year_ytd_arrivals=values["previous_year_arrivals"],
-                      ytd_change_pct=values["yoy_change_pct"])
+        values.update(
+            ytd_arrivals=values["total_arrivals"],
+            previous_year_ytd_arrivals=values["previous_year_arrivals"],
+            ytd_change_pct=values["yoy_change_pct"],
+        )
     return Metrics(**values)
 
 
@@ -439,8 +581,14 @@ class Hierarchy:
             kind = "region"
         elif any(name in subregions for subregions in SUBREGIONS.values()):
             self.subregion = name
-            quality.record("geographical_hierarchy", name in SUBREGIONS.get(self.region, ()),
-                           Severity.ERROR, [self.region, name], "published subregion under its SLTDA region", row)
+            quality.record(
+                "geographical_hierarchy",
+                name in SUBREGIONS.get(self.region, ()),
+                Severity.ERROR,
+                [self.region, name],
+                "published subregion under its SLTDA region",
+                row,
+            )
             kind = "subregion"
         return ArrivalRow(kind, name, self.region, self.subregion, read_metrics(row, kind, quality), row)
 
@@ -451,14 +599,26 @@ def load_summary(data: tuple[str, str, list[CellRow]], report: Report, quality: 
     if not rows:
         return
     expected_years = [str(quality.partition.year), str(quality.partition.year - 1)]
-    quality.record("summary_reporting_years", [year, previous] == expected_years,
-                   Severity.ERROR, [year, previous], expected_years, rows[0].page)
+    quality.record(
+        "summary_reporting_years",
+        [year, previous] == expected_years,
+        Severity.ERROR,
+        [year, previous],
+        expected_years,
+        rows[0].page,
+    )
     for row in rows:
         prior, current, change = row.values
         month = MONTH_NUMBER.get(label_key(row.label))
         if month:
-            quality.record("summary_unique_month", month not in report.summary, Severity.ERROR,
-                           month, "one row per month in the summary", row)
+            quality.record(
+                "summary_unique_month",
+                month not in report.summary,
+                Severity.ERROR,
+                month,
+                "one row per month in the summary",
+                row,
+            )
             severity = Severity.ERROR if month == quality.partition.month else Severity.WARNING
             report.summary[month] = Metrics(
                 total_arrivals=read_value(current, "total_arrivals", row, quality, severity),
@@ -498,8 +658,11 @@ def has_top_markets_heading(lines: Sequence[str]) -> bool:
 
 def running_periods(lines: Sequence[str]) -> set[str]:
     """Read complete report titles, excluding dates in prose and chart labels."""
-    return {match[1] + match[2] for line in lines
-            if (match := re.fullmatch(REPORT_HEADING + PERIOD.pattern, line))}
+    return {
+        match[1] + match[2]
+        for line in lines
+        if (match := re.fullmatch(REPORT_HEADING + PERIOD.pattern, line))
+    }
 
 
 def extract_report(quality: Quality) -> Report:
@@ -509,14 +672,19 @@ def extract_report(quality: Quality) -> Report:
     hierarchy = Hierarchy()
     report = Report()
     index = heading_index(partition.path)
-    use_index = (any(map(has_summary_heading, index.values()))
-                 and any(map(has_country_heading, index.values())))
+    use_index = any(map(has_summary_heading, index.values())) and any(
+        map(has_country_heading, index.values())
+    )
     with pdfplumber.open(partition.path) as pdf:
         for original in pdf.pages:
             number = original.page_number
             hints = index.get(number, [])
-            if use_index and not (report.country_pages or has_summary_heading(hints)
-                                  or has_country_heading(hints) or has_top_markets_heading(hints)):
+            if use_index and not (
+                report.country_pages
+                or has_summary_heading(hints)
+                or has_country_heading(hints)
+                or has_top_markets_heading(hints)
+            ):
                 continue
             page = original.dedupe_chars(tolerance=0.5, extra_attrs=())
             lines = [label_key(line["text"]) for line in page.extract_text_lines(return_chars=False)]
@@ -527,8 +695,14 @@ def extract_report(quality: Quality) -> Report:
                 if data:
                     load_summary(data, report, quality)
                     periods = running_periods(lines) or running_periods(hints)
-                    quality.record("reporting_period", periods == {expected}, Severity.ERROR,
-                                   sorted(periods), [expected], number)
+                    quality.record(
+                        "reporting_period",
+                        periods == {expected},
+                        Severity.ERROR,
+                        sorted(periods),
+                        [expected],
+                        number,
+                    )
             if not report.top_markets and (has_top_markets_heading(lines) or has_top_markets_heading(hints)):
                 report.top_markets = read_top_markets(page, page.find_tables())
 
@@ -539,13 +713,22 @@ def extract_report(quality: Quality) -> Report:
                     if layout is None:
                         continue
                     report.country_pages.append(page.page_number)
-                    quality.record("country_table_reporting_period", layout.period == expected
-                                   and layout.previous_year == str(partition.year - 1), Severity.ERROR,
-                                   [layout.period, layout.previous_year], [expected, str(partition.year - 1)],
-                                   page.page_number)
-                    quality.record("country_table_layout", len(layout.edges) == (7 if partition.month == 1 else 10),
-                                   Severity.ERROR, len(layout.edges) - 1, 6 if partition.month == 1 else 9,
-                                   page.page_number)
+                    quality.record(
+                        "country_table_reporting_period",
+                        layout.period == expected and layout.previous_year == str(partition.year - 1),
+                        Severity.ERROR,
+                        [layout.period, layout.previous_year],
+                        [expected, str(partition.year - 1)],
+                        page.page_number,
+                    )
+                    quality.record(
+                        "country_table_layout",
+                        len(layout.edges) == (7 if partition.month == 1 else 10),
+                        Severity.ERROR,
+                        len(layout.edges) - 1,
+                        6 if partition.month == 1 else 9,
+                        page.page_number,
+                    )
                     for cell in normalize_grid(page, table, rows, layout):
                         arrival = hierarchy.add(cell, quality)
                         if arrival.kind == "national":
@@ -555,9 +738,14 @@ def extract_report(quality: Quality) -> Report:
                     break
                 else:
                     if report.country_pages:
-                        quality.record("country_table_continuation", False, Severity.ERROR,
-                                       page.page_number, "next country table page or national total",
-                                       page.page_number)
+                        quality.record(
+                            "country_table_continuation",
+                            False,
+                            Severity.ERROR,
+                            page.page_number,
+                            "next country table page or national total",
+                            page.page_number,
+                        )
                         break
             page.close()
             original.close()
@@ -579,11 +767,24 @@ def sum_complete(values: Iterator[int | None]) -> int | None:
     return total
 
 
-def reconcile(quality: Quality, rule: str, field_name: str, published: int | None,
-              computed: int | None, source: CellRow, severity: Severity = Severity.WARNING) -> None:
+def reconcile(
+    quality: Quality,
+    rule: str,
+    field_name: str,
+    published: int | None,
+    computed: int | None,
+    source: CellRow,
+    severity: Severity = Severity.WARNING,
+) -> None:
     """Compare two counts without letting absent values count as agreement."""
-    quality.record(rule, published is not None and computed is not None and published == computed,
-                   severity, {field_name: published}, {field_name: computed}, source)
+    quality.record(
+        rule,
+        published is not None and computed is not None and published == computed,
+        severity,
+        {field_name: published},
+        {field_name: computed},
+        source,
+    )
 
 
 def validate_percentages(metrics: Metrics, source: CellRow, quality: Quality) -> None:
@@ -598,14 +799,25 @@ def validate_percentages(metrics: Metrics, source: CellRow, quality: Quality) ->
             continue
         if printed is None:
             if value != previous:
-                quality.record("missing_percentage", False, Severity.WARNING, {name: None},
-                               "published percentage when the counts differ and the prior count is positive", source)
+                quality.record(
+                    "missing_percentage",
+                    False,
+                    Severity.WARNING,
+                    {name: None},
+                    "published percentage when the counts differ and the prior count is positive",
+                    source,
+                )
             continue
         calculated = Decimal(value - previous) * 100 / previous
         tolerance = Decimal(5).scaleb(printed.as_tuple().exponent - 1)
-        quality.record("published_percentage", abs(printed - calculated) <= tolerance, Severity.WARNING,
-                       {name: printed}, {name: calculated.quantize(Decimal("0.000001")),
-                                         "tolerance_pct_points": tolerance}, source)
+        quality.record(
+            "published_percentage",
+            abs(printed - calculated) <= tolerance,
+            Severity.WARNING,
+            {name: printed},
+            {name: calculated.quantize(Decimal("0.000001")), "tolerance_pct_points": tolerance},
+            source,
+        )
 
 
 def validate_counts(row: ArrivalRow, quality: Quality) -> None:
@@ -614,57 +826,117 @@ def validate_counts(row: ArrivalRow, quality: Quality) -> None:
     for name in COUNT_FIELDS:
         count = getattr(row.metrics, name)
         required = critical and name in MONTHLY_FIELDS
-        quality.record("required_fields" if required else "optional_counts", count is not None,
-                       Severity.ERROR if required else Severity.WARNING,
-                       {name: count}, f"published {name}", row.source)
+        quality.record(
+            "required_fields" if required else "optional_counts",
+            count is not None,
+            Severity.ERROR if required else Severity.WARNING,
+            {name: count},
+            f"published {name}",
+            row.source,
+        )
         if count is not None:
-            quality.record("non_negative_counts", count >= 0,
-                           Severity.ERROR if critical else Severity.WARNING,
-                           {name: count}, "non-negative integer", row.source)
+            quality.record(
+                "non_negative_counts",
+                count >= 0,
+                Severity.ERROR if critical else Severity.WARNING,
+                {name: count},
+                "non-negative integer",
+                row.source,
+            )
     air, sea = row.metrics.arrivals_by_air, row.metrics.arrivals_by_sea
-    reconcile(quality, f"{row.kind}_air_plus_sea", "total_arrivals", row.metrics.total_arrivals,
-              None if air is None or sea is None else air + sea, row.source,
-              Severity.ERROR if critical else Severity.WARNING)
+    reconcile(
+        quality,
+        f"{row.kind}_air_plus_sea",
+        "total_arrivals",
+        row.metrics.total_arrivals,
+        None if air is None or sea is None else air + sea,
+        row.source,
+        Severity.ERROR if critical else Severity.WARNING,
+    )
 
 
 def validate_report(report: Report, quality: Quality) -> None:
     """Validate detailed rows, source subtotals and independent summary figures."""
     month = quality.partition.month
     details, national = report.details, report.national
-    quality.record("required_fields", bool(details) and national is not None and month in report.summary,
-                   Severity.ERROR, {"detail_rows": len(details), "national_total": national is not None,
-                                    "summary_month": month in report.summary},
-                   "detailed rows, a national total and the requested month in the summary",
-                   report.country_pages[-1] if report.country_pages else None)
+    quality.record(
+        "required_fields",
+        bool(details) and national is not None and month in report.summary,
+        Severity.ERROR,
+        {
+            "detail_rows": len(details),
+            "national_total": national is not None,
+            "summary_month": month in report.summary,
+        },
+        "detailed rows, a national total and the requested month in the summary",
+        report.country_pages[-1] if report.country_pages else None,
+    )
     seen: set[str | tuple[str | None, str | None, str]] = set()
     for row in details:
         key = row.key if row.name == "Others" else row.name.casefold()
-        quality.record("duplicate_detail", key not in seen, Severity.ERROR, key,
-                       "unique market (with geographic context for Others)", row.source)
+        quality.record(
+            "duplicate_detail",
+            key not in seen,
+            Severity.ERROR,
+            key,
+            "unique market (with geographic context for Others)",
+            row.source,
+        )
         seen.add(key)
-        quality.record("required_fields", bool(row.name) and row.region in REGIONS
-                       and (row.subregion in SUBREGIONS[row.region]
-                            or (not SUBREGIONS[row.region] and row.subregion is None)),
-                       Severity.ERROR, row.key, "market with its SLTDA region and applicable subregion", row.source)
-        quality.record("unexpected_country_label", row.name in COUNTRIES, Severity.WARNING,
-                       row.name, "known SLTDA market label", row.source)
+        quality.record(
+            "required_fields",
+            bool(row.name)
+            and row.region in REGIONS
+            and (
+                row.subregion in SUBREGIONS[row.region]
+                or (not SUBREGIONS[row.region] and row.subregion is None)
+            ),
+            Severity.ERROR,
+            row.key,
+            "market with its SLTDA region and applicable subregion",
+            row.source,
+        )
+        quality.record(
+            "unexpected_country_label",
+            row.name in COUNTRIES,
+            Severity.WARNING,
+            row.name,
+            "known SLTDA market label",
+            row.source,
+        )
 
     for row in (*details, *report.subtotals, *((national,) if national else ())):
         validate_counts(row, quality)
         validate_percentages(row.metrics, row.source, quality)
 
     for subtotal in report.subtotals:
-        group = [row for row in details if row.region == subtotal.region
-                 and (subtotal.kind == "region" or row.subregion == subtotal.subregion)]
+        group = [
+            row
+            for row in details
+            if row.region == subtotal.region
+            and (subtotal.kind == "region" or row.subregion == subtotal.subregion)
+        ]
         for name in COUNT_FIELDS:
-            reconcile(quality, f"{subtotal.kind}_subtotal", name, getattr(subtotal.metrics, name),
-                      sum_complete(getattr(row.metrics, name) for row in group), subtotal.source)
+            reconcile(
+                quality,
+                f"{subtotal.kind}_subtotal",
+                name,
+                getattr(subtotal.metrics, name),
+                sum_complete(getattr(row.metrics, name) for row in group),
+                subtotal.source,
+            )
 
     if national:
         for name in COUNT_FIELDS:
-            reconcile(quality, "national_detail_monthly" if name in MONTHLY_FIELDS else "national_detail_other",
-                      name, getattr(national.metrics, name), sum_complete(getattr(row.metrics, name) for row in details),
-                      national.source, Severity.ERROR if name in MONTHLY_FIELDS else Severity.WARNING)
+            reconcile(
+                quality,
+                "national_detail_monthly" if name in MONTHLY_FIELDS else "national_detail_other",
+                name,
+                getattr(national.metrics, name),
+                sum_complete(getattr(row.metrics, name) for row in details),
+                national.source,
+                Severity.ERROR if name in MONTHLY_FIELDS else Severity.WARNING,
+            )
         validate_summary(report, national, quality)
     validate_top_markets(report, quality)
 
@@ -677,51 +949,101 @@ def validate_summary(report: Report, national: ArrivalRow, quality: Quality) -> 
         source = report.summary_rows[month]
         for name in ("total_arrivals", "previous_year_arrivals"):
             published = getattr(current, name)
-            quality.record("summary_required_counts", published is not None and published >= 0,
-                           Severity.ERROR, {name: published}, "published non-negative count", source)
-            reconcile(quality, "national_monthly_summary", name, getattr(national.metrics, name),
-                      published, national.source, Severity.ERROR)
+            quality.record(
+                "summary_required_counts",
+                published is not None and published >= 0,
+                Severity.ERROR,
+                {name: published},
+                "published non-negative count",
+                source,
+            )
+            reconcile(
+                quality,
+                "national_monthly_summary",
+                name,
+                getattr(national.metrics, name),
+                published,
+                national.source,
+                Severity.ERROR,
+            )
         validate_percentages(current, source, quality)
 
-    for monthly, ytd in (("total_arrivals", "ytd_arrivals"),
-                         ("previous_year_arrivals", "previous_year_ytd_arrivals")):
-        summed = sum_complete(getattr(report.summary.get(index, Metrics()), monthly)
-                              for index in range(1, month + 1))
+    for monthly, ytd in (
+        ("total_arrivals", "ytd_arrivals"),
+        ("previous_year_arrivals", "previous_year_ytd_arrivals"),
+    ):
+        summed = sum_complete(
+            getattr(report.summary.get(index, Metrics()), monthly) for index in range(1, month + 1)
+        )
         if summed is None:
-            quality.record("national_ytd_coverage", False, Severity.WARNING, None,
-                           f"complete January through {MONTHS[month - 1]} series for {monthly}",
-                           report.summary_rows.get(month))
+            quality.record(
+                "national_ytd_coverage",
+                False,
+                Severity.WARNING,
+                None,
+                f"complete January through {MONTHS[month - 1]} series for {monthly}",
+                report.summary_rows.get(month),
+            )
             continue
-        reconcile(quality, "national_ytd_from_months", ytd, getattr(national.metrics, ytd), summed, national.source)
+        reconcile(
+            quality, "national_ytd_from_months", ytd, getattr(national.metrics, ytd), summed, national.source
+        )
         if monthly == "total_arrivals" and report.summary_total_source:
-            reconcile(quality, "summary_ytd_from_months", ytd, report.summary_total, summed, report.summary_total_source)
+            reconcile(
+                quality,
+                "summary_ytd_from_months",
+                ytd,
+                report.summary_total,
+                summed,
+                report.summary_total_source,
+            )
 
 
 def validate_top_markets(report: Report, quality: Quality) -> None:
     """Compare the ten published monthly markets where the numbered table is readable."""
     if not report.top_markets:
-        quality.record("top_ten_coverage", False, Severity.WARNING, 0,
-                       "ten usable ranks in the published monthly market table")
+        quality.record(
+            "top_ten_coverage",
+            False,
+            Severity.WARNING,
+            0,
+            "ten usable ranks in the published monthly market table",
+        )
         return
     details = {row.name: row for row in report.details if row.name != "Others"}
     for market in report.top_markets:
         name = normalize_label(market.label)
         row = details.get(name)
-        quality.record("top_ten_market", row is not None, Severity.WARNING, name,
-                       "market present in the country table", market)
+        quality.record(
+            "top_ten_market",
+            row is not None,
+            Severity.WARNING,
+            name,
+            "market present in the country table",
+            market,
+        )
         if row is not None:
             for field_name, value in zip(COUNT_FIELDS[:4], market.values[1:], strict=True):
                 published = read_value(value, field_name, market, quality, Severity.WARNING)
-                reconcile(quality, "top_ten_counts", field_name, published,
-                          getattr(row.metrics, field_name), market)
+                reconcile(
+                    quality, "top_ten_counts", field_name, published, getattr(row.metrics, field_name), market
+                )
 
 
 def country_record(row: ArrivalRow, partition: Partition) -> dict[str, object]:
     """Serialize a country row with its original spelling and one-based page."""
-    return dict(year=partition.year, month=partition.month, region=row.region, subregion=row.subregion,
-                country=row.name, **asdict(row.metrics), is_other=str(row.name == "Others").lower(),
-                source_country_name=row.source.label, source_file=partition.source_file,
-                source_page=row.source.page)
+    return dict(
+        year=partition.year,
+        month=partition.month,
+        region=row.region,
+        subregion=row.subregion,
+        country=row.name,
+        **asdict(row.metrics),
+        is_other=str(row.name == "Others").lower(),
+        source_country_name=row.source.label,
+        source_file=partition.source_file,
+        source_page=row.source.page,
+    )
 
 
 def summary_record(report: Report, partition: Partition) -> dict[str, object] | None:
@@ -730,12 +1052,18 @@ def summary_record(report: Report, partition: Partition) -> dict[str, object] | 
         return None
     summary = report.summary.get(partition.month, Metrics())
     source = report.summary_rows.get(partition.month)
-    return dict(year=partition.year, month=partition.month, **asdict(report.national.metrics),
-                ytd_derived_from_monthly=str(partition.month == 1).lower(),
-                summary_total_arrivals=summary.total_arrivals,
-                summary_previous_year_arrivals=summary.previous_year_arrivals,
-                summary_yoy_change_pct=summary.yoy_change_pct, source_file=partition.source_file,
-                source_page=report.national.source.page, summary_source_page=source.page if source else None)
+    return dict(
+        year=partition.year,
+        month=partition.month,
+        **asdict(report.national.metrics),
+        ytd_derived_from_monthly=str(partition.month == 1).lower(),
+        summary_total_arrivals=summary.total_arrivals,
+        summary_previous_year_arrivals=summary.previous_year_arrivals,
+        summary_yoy_change_pct=summary.yoy_change_pct,
+        source_file=partition.source_file,
+        source_page=report.national.source.page,
+        summary_source_page=source.page if source else None,
+    )
 
 
 def retry_permission(operation: Callable[[], None]) -> None:
@@ -780,11 +1108,20 @@ def write_snapshot(destination: Path, report: Report, quality: Quality) -> None:
     """Stage and verify each file, then commit the quality report last."""
     partition = quality.partition
     summary = summary_record(report, partition)
-    result = dict(year=partition.year, month=partition.month, status=quality.status,
-                  source_file=partition.source_file, country_table_pages=report.country_pages,
-                  detailed_record_count=len(report.details), monthly_summary=summary,
-                  checks={rule: {str(severity): statuses[severity] for severity in Severity}
-                          for rule, statuses in sorted(quality.checks.items())}, issues=quality.issues)
+    result = dict(
+        year=partition.year,
+        month=partition.month,
+        status=quality.status,
+        source_file=partition.source_file,
+        country_table_pages=report.country_pages,
+        detailed_record_count=len(report.details),
+        monthly_summary=summary,
+        checks={
+            rule: {str(severity): statuses[severity] for severity in Severity}
+            for rule, statuses in sorted(quality.checks.items())
+        },
+        issues=quality.issues,
+    )
     retry_permission(lambda: destination.mkdir(parents=True, exist_ok=True))
     staged: dict[str, Path] = {}
     csv_files = (
@@ -793,8 +1130,15 @@ def write_snapshot(destination: Path, report: Report, quality: Quality) -> None:
     )
     try:
         for filename, columns, rows in csv_files:
-            with NamedTemporaryFile(mode="w", encoding="utf-8", newline="", dir=destination,
-                                    prefix=STAGING_PREFIX, suffix=".tmp", delete=False) as stream:
+            with NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                newline="",
+                dir=destination,
+                prefix=STAGING_PREFIX,
+                suffix=".tmp",
+                delete=False,
+            ) as stream:
                 staged[filename] = Path(stream.name)
                 writer = csv.DictWriter(stream, columns, lineterminator="\n")
                 writer.writeheader()
@@ -808,8 +1152,15 @@ def write_snapshot(destination: Path, report: Report, quality: Quality) -> None:
                 raise ValueError(f"invalid staged {filename}")
 
         encoded = json.dumps(result, indent=2, ensure_ascii=False, default=float) + "\n"
-        with NamedTemporaryFile(mode="w", encoding="utf-8", newline="", dir=destination,
-                                prefix=STAGING_PREFIX, suffix=".tmp", delete=False) as stream:
+        with NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            newline="",
+            dir=destination,
+            prefix=STAGING_PREFIX,
+            suffix=".tmp",
+            delete=False,
+        ) as stream:
             staged[QUALITY_MARKER] = Path(stream.name)
             stream.write(encoded)
         if json.loads(staged[QUALITY_MARKER].read_text(encoding="utf-8")) != json.loads(encoded):
@@ -841,8 +1192,18 @@ def partition_lock(path: Path) -> Iterator[None]:
 
 def log_event(level: int, event: str, **fields: object) -> None:
     """Emit a single structured JSON log entry to standard error."""
-    LOGGER.log(level, "%s", json.dumps(dict(timestamp=datetime.now(timezone.utc).isoformat(),
-                                           level=logging.getLevelName(level), event=event, **fields)))
+    LOGGER.log(
+        level,
+        "%s",
+        json.dumps(
+            dict(
+                timestamp=datetime.now(timezone.utc).isoformat(),
+                level=logging.getLevelName(level),
+                event=event,
+                **fields,
+            )
+        ),
+    )
 
 
 def process_partition(partition: Partition, output: Path) -> Severity:
@@ -861,20 +1222,33 @@ def process_partition(partition: Partition, output: Path) -> Severity:
             if quality.status != Severity.ERROR:
                 write_snapshot(destination, report, quality)
         except Exception as exc:
-            quality.record("partition_processing", False, Severity.ERROR,
-                           {"type": type(exc).__name__, "message": str(exc)}, "readable report and writable output")
+            quality.record(
+                "partition_processing",
+                False,
+                Severity.ERROR,
+                {"type": type(exc).__name__, "message": str(exc)},
+                "readable report and writable output",
+            )
         if quality.status == Severity.ERROR:
             write_snapshot(quarantine, report, quality)
         else:
             cleanup_quarantine(quarantine)
     summary = summary_record(report, partition) or {}
-    log_event({Severity.PASS: logging.INFO, Severity.WARNING: logging.WARNING, Severity.ERROR: logging.ERROR}[
-        quality.status], "tourism_partition", year=partition.year, month=partition.month, status=quality.status,
-        detail_records=len(report.details), total_arrivals=summary.get("total_arrivals"),
+    log_event(
+        {Severity.PASS: logging.INFO, Severity.WARNING: logging.WARNING, Severity.ERROR: logging.ERROR}[
+            quality.status
+        ],
+        "tourism_partition",
+        year=partition.year,
+        month=partition.month,
+        status=quality.status,
+        detail_records=len(report.details),
+        total_arrivals=summary.get("total_arrivals"),
         previous_year_arrivals=summary.get("previous_year_arrivals"),
         warnings=sum(issue["severity"] == Severity.WARNING for issue in quality.issues),
         errors=sum(issue["severity"] == Severity.ERROR for issue in quality.issues),
-        output=str(quarantine if quality.status == Severity.ERROR else destination))
+        output=str(quarantine if quality.status == Severity.ERROR else destination),
+    )
     return quality.status
 
 
@@ -882,9 +1256,15 @@ def discover_reports(root: Path, year: int, month: int | None, output: Path) -> 
     """Discover canonical partitions; an explicitly requested report may be missing."""
     year_dir = root / f"year={year:04d}"
     published_year = output / year_dir.name
-    months = [month] if month is not None else [index for index in range(1, 13) if any(
-        (directory / f"month={index:02d}").is_dir() for directory in (year_dir, published_year)
-    )]
+    months = (
+        [month]
+        if month is not None
+        else [
+            index
+            for index in range(1, 13)
+            if any((directory / f"month={index:02d}").is_dir() for directory in (year_dir, published_year))
+        ]
+    )
     return [Partition(year, index, year_dir / f"month={index:02d}" / "arrivals.pdf") for index in months]
 
 
@@ -893,14 +1273,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--year", required=True, type=int, help="reporting year (YYYY)")
     parser.add_argument("--month", type=int, choices=range(1, 13), help="optional reporting month (MM)")
-    parser.add_argument("--raw-dir", type=Path, default=RAW_DIR, help="root containing the original partitioned PDFs")
-    parser.add_argument("--output-dir", type=Path, metavar="PATH",
-                        help=f"output directory (default: {DEFAULT_TOURISM_OUTPUT_DIR.as_posix()})")
+    parser.add_argument(
+        "--raw-dir", type=Path, default=RAW_DIR, help="root containing the original partitioned PDFs"
+    )
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        metavar="PATH",
+        help=f"output directory (default: {DEFAULT_TOURISM_OUTPUT_DIR.as_posix()})",
+    )
     args = parser.parse_args(argv)
     if not 1000 <= args.year <= 9999:
         parser.error("--year must be a four-digit year")
     output_dir = resolve_tourism_output_dir(args.output_dir)
-    if any(Path(os.path.abspath(path)).is_relative_to(LEGACY_TOURISM_DIR) for path in (args.raw_dir, output_dir)):
+    if any(
+        Path(os.path.abspath(path)).is_relative_to(LEGACY_TOURISM_DIR) for path in (args.raw_dir, output_dir)
+    ):
         parser.error("use a report and output root outside the legacy processed tourism directory")
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     partitions = discover_reports(args.raw_dir.absolute(), args.year, args.month, output_dir)
@@ -912,8 +1300,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         try:
             status = process_partition(partition, output_dir)
         except OSError as exc:
-            log_event(logging.ERROR, "tourism_partition_io_error", year=partition.year, month=partition.month,
-                      error=str(exc))
+            log_event(
+                logging.ERROR,
+                "tourism_partition_io_error",
+                year=partition.year,
+                month=partition.month,
+                error=str(exc),
+            )
             failed = True
         else:
             failed |= status == Severity.ERROR

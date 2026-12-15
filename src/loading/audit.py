@@ -10,7 +10,20 @@ from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import MetaData, Table, Text, and_, bindparam, cast, delete, func, insert, select, text, update
+from sqlalchemy import (
+    MetaData,
+    Table,
+    Text,
+    and_,
+    bindparam,
+    cast,
+    delete,
+    func,
+    insert,
+    select,
+    text,
+    update,
+)
 from sqlalchemy.dialects.postgresql import insert as upsert_insert
 from sqlalchemy.engine import Connection, Engine
 
@@ -28,8 +41,11 @@ def load_tables(engine: Engine) -> dict[str, Table]:
     """Reflect the migrated tables so column types stay aligned with the SQL schema."""
     metadata = MetaData()
     with engine.connect() as conn:
-        return {name: Table(name, metadata, schema=schema, autoload_with=conn, resolve_fks=False)
-                for schema, names in TABLES.items() for name in names}
+        return {
+            name: Table(name, metadata, schema=schema, autoload_with=conn, resolve_fks=False)
+            for schema, names in TABLES.items()
+            for name in names
+        }
 
 
 def now() -> datetime:
@@ -73,8 +89,7 @@ def apply_rows(conn: Connection, table: Table, batch: RowBatch) -> None:
     if batch.upsert:
         base = upsert_insert(table)
         fields = {
-            name: base.excluded[name]
-            for name in batch.rows[0] if name not in table.primary_key.columns
+            name: base.excluded[name] for name in batch.rows[0] if name not in table.primary_key.columns
         }
         fields["loaded_at"] = func.now()
         statement = base.on_conflict_do_update(index_elements=list(table.primary_key.columns), set_=fields)
@@ -82,7 +97,7 @@ def apply_rows(conn: Connection, table: Table, batch: RowBatch) -> None:
         conn.execute(delete(table).where(predicate(table, batch)))
         statement = insert(table)
     for start in range(0, len(batch.rows), BATCH_SIZE):
-        conn.execute(statement, batch.rows[start:start + BATCH_SIZE])
+        conn.execute(statement, batch.rows[start : start + BATCH_SIZE])
     if not rows_match(conn, table, batch):
         raise InvalidSource(f"Staged rows in {batch.table} did not match the validated snapshot.")
 
@@ -93,24 +108,35 @@ def document_fields(document: AuditDocument) -> dict[str, Any]:
 
 def save_document(conn: Connection, table: Table, run_id: UUID, document: AuditDocument) -> None:
     """Use PostgreSQL json to retain the supplied JSON text, including numeric representation."""
-    statement = insert(table).values(run_id=run_id, **document_fields(document),
-                                    document=cast(bindparam("payload", type_=Text), table.c.document.type))
+    statement = insert(table).values(
+        run_id=run_id,
+        **document_fields(document),
+        document=cast(bindparam("payload", type_=Text), table.c.document.type),
+    )
     conn.execute(statement, {"payload": document.source.text})
 
 
 def document_matches(conn: Connection, table: Table, run_id: UUID, document: AuditDocument) -> bool:
     fields = document_fields(document)
     statement = select(cast(table.c.document, Text)).where(
-        table.c.run_id == run_id, *(table.c[name] == value for name, value in fields.items()),
+        table.c.run_id == run_id,
+        *(table.c[name] == value for name, value in fields.items()),
     )
     return conn.scalar(statement) == document.source.text
 
 
 def last_success(conn: Connection, table: Table, job: Job):
     """Find the last committed success, irrespective of later skips or failures."""
-    return conn.execute(select(table.c.run_id, table.c.source_sha256, table.c.records_loaded).where(
-        table.c.dataset == job.dataset, table.c.partition_key == job.key, table.c.status == "SUCCESS",
-    ).order_by(table.c.load_id.desc()).limit(1)).first()
+    return conn.execute(
+        select(table.c.run_id, table.c.source_sha256, table.c.records_loaded)
+        .where(
+            table.c.dataset == job.dataset,
+            table.c.partition_key == job.key,
+            table.c.status == "SUCCESS",
+        )
+        .order_by(table.c.load_id.desc())
+        .limit(1)
+    ).first()
 
 
 def can_skip(conn: Connection, tables: dict[str, Table], job: Job, snapshot: Snapshot, digest: str) -> bool:
@@ -130,14 +156,27 @@ class Outcome:
     message: str | None = None
 
 
-def record_partition(conn: Connection, table: Table, run_id: UUID, job: Job, digest: str | None,
-                     outcome: Outcome) -> None:
-    conn.execute(insert(table), dict(run_id=run_id, dataset=job.dataset, partition_key=job.key,
-                                    source_sha256=digest, records_loaded=outcome.count, completed_at=now(),
-                                    status=outcome.status, error_message=outcome.message))
+def record_partition(
+    conn: Connection, table: Table, run_id: UUID, job: Job, digest: str | None, outcome: Outcome
+) -> None:
+    conn.execute(
+        insert(table),
+        dict(
+            run_id=run_id,
+            dataset=job.dataset,
+            partition_key=job.key,
+            source_sha256=digest,
+            records_loaded=outcome.count,
+            completed_at=now(),
+            status=outcome.status,
+            error_message=outcome.message,
+        ),
+    )
 
 
-def load_partition(engine: Engine, tables: dict[str, Table], run_id: UUID, job: Job, *, force: bool) -> Outcome:
+def load_partition(
+    engine: Engine, tables: dict[str, Table], run_id: UUID, job: Job, *, force: bool
+) -> Outcome:
     """Commit staging and audit together. Commit a failure separately after rollback."""
     digest = None
     try:
@@ -169,17 +208,35 @@ def log_event(level: int, event: str, **fields: object) -> None:
     LOGGER.log(level, "%s", json.dumps(dict(event=event, **fields)))
 
 
-def run_loading(engine: Engine, tables: dict[str, Table], selection: str, year: int,
-                discover: dict[str, Callable[[int], list[Job]]], *, force: bool = False) -> int:
+def run_loading(
+    engine: Engine,
+    tables: dict[str, Table],
+    selection: str,
+    year: int,
+    discover: dict[str, Callable[[int], list[Job]]],
+    *,
+    force: bool = False,
+) -> int:
     """Create the pipeline run and load independent partitions across selected datasets."""
     run_id = uuid4()
     runs = tables["pipeline_runs"]
     with engine.begin() as conn:
-        conn.execute(insert(runs), dict(run_id=run_id, dataset_selection=selection, reporting_year=year,
-                                       started_at=now(), status="RUNNING", row_counts={}))
+        conn.execute(
+            insert(runs),
+            dict(
+                run_id=run_id,
+                dataset_selection=selection,
+                reporting_year=year,
+                started_at=now(),
+                status="RUNNING",
+                row_counts={},
+            ),
+        )
     counts = {}
-    for dataset in (tuple(discover) if selection == "all" else (selection,)):
-        counts[dataset] = dict(loaded_rows=0, successful_partitions=0, skipped_partitions=0, failed_partitions=0)
+    for dataset in tuple(discover) if selection == "all" else (selection,):
+        counts[dataset] = dict(
+            loaded_rows=0, successful_partitions=0, skipped_partitions=0, failed_partitions=0
+        )
         try:
             jobs = discover[dataset](year)
         except Exception as exc:
@@ -190,18 +247,40 @@ def run_loading(engine: Engine, tables: dict[str, Table], selection: str, year: 
             jobs = [Job(dataset, f"year={year:04d}", failed_discovery)]
         for job in jobs:
             outcome = load_partition(engine, tables, run_id, job, force=force)
-            counter = {"SUCCESS": "successful_partitions", "SKIPPED": "skipped_partitions", "FAILED": "failed_partitions"}
+            counter = {
+                "SUCCESS": "successful_partitions",
+                "SKIPPED": "skipped_partitions",
+                "FAILED": "failed_partitions",
+            }
             counts[dataset][counter[outcome.status]] += 1
             counts[dataset]["loaded_rows"] += outcome.count
-            log_event(logging.ERROR if outcome.message else logging.INFO, "partition_load", run_id=str(run_id),
-                      dataset=dataset, partition=job.key, status=outcome.status, records=outcome.count,
-                      error=outcome.message)
+            log_event(
+                logging.ERROR if outcome.message else logging.INFO,
+                "partition_load",
+                run_id=str(run_id),
+                dataset=dataset,
+                partition=job.key,
+                status=outcome.status,
+                records=outcome.count,
+                error=outcome.message,
+            )
     failed = sum(count["failed_partitions"] for count in counts.values())
     status = "FAILED" if failed else "SUCCESS"
     with engine.begin() as conn:
-        conn.execute(update(runs).where(runs.c.run_id == run_id), dict(
-            status=status, completed_at=now(), row_counts=counts,
-            error_message=f"{failed} partition(s) failed. See audit.partition_loads." if failed else None,
-        ))
-    log_event(logging.ERROR if failed else logging.INFO, "pipeline_run", run_id=str(run_id), status=status, counts=counts)
+        conn.execute(
+            update(runs).where(runs.c.run_id == run_id),
+            dict(
+                status=status,
+                completed_at=now(),
+                row_counts=counts,
+                error_message=f"{failed} partition(s) failed. See audit.partition_loads." if failed else None,
+            ),
+        )
+    log_event(
+        logging.ERROR if failed else logging.INFO,
+        "pipeline_run",
+        run_id=str(run_id),
+        status=status,
+        counts=counts,
+    )
     return int(bool(failed))
