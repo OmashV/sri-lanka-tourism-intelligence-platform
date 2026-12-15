@@ -480,8 +480,9 @@ docker compose @airflowCompose ps -a postgres airflow-metadata airflow-init airf
 ```
 
 The `up` command starts `airflow-metadata` and runs `airflow-init` before the
-Airflow services come up. The migration is idempotent and targets the Airflow
-database. `airflow-init` should exit with code `0`. The other Airflow services
+Airflow services come up. The initializer migrates the Airflow database and
+creates or updates the three-slot `tourism_warehouse` task pool.
+`airflow-init` should exit with code `0`. The other Airflow services
 should show `healthy`. The command leaves the warehouse service out of the
 startup dependency graph. To run just the metadata initialization again, use
 `docker compose @airflowCompose run --rm airflow-init`.
@@ -498,7 +499,7 @@ Compose supplies warehouse credentials to the scheduler from the existing
 `.env`. Use `config --quiet` to validate without printing the expanded
 configuration.
 
-The image builds separate pipeline and dbt virtual environments under
+The image builds separate pipeline, dbt and storage virtual environments under
 `/opt/tourism/venvs`. The scheduler mounts `data/raw` and
 `data/processed/tourism_v2` read-only. Airflow logs and dbt artifacts have named
 volumes, and `/tmp` is writable inside the container. Rebuild the image after
@@ -577,6 +578,163 @@ Stop only the Airflow services and keep all named volumes.
 docker compose @airflowCompose stop airflow-scheduler airflow-dag-processor airflow-api-server airflow-init airflow-metadata
 Remove-Item Env:AIRFLOW_METADATA_PASSWORD, Env:AIRFLOW_LOCAL_JWT_SECRET, Env:AIRFLOW_LOCAL_API_SECRET, Env:AIRFLOW_LOCAL_FERNET_KEY -ErrorAction SilentlyContinue
 ```
+
+## Day 08 – Local S3 object storage
+
+SeaweedFS 4.54 runs `weed mini` in the `seaweedfs` service. The image is pinned
+to its Docker Hub manifest digest. Only the S3 port is published, at
+`http://127.0.0.1:8333`. Containers in the same Compose project use
+`http://seaweedfs:8333`. Data stays in the `seaweedfs_data` named volume at
+`/data`. The service uses generated local credentials, and the explicit S3
+identity file keeps authentication enabled even if credentials are missing.
+The health check expects an unsigned bucket-list request to return HTTP 403.
+[SeaweedFS 4.54 release](https://github.com/seaweedfs/seaweedfs/releases/tag/4.54)
+
+### Configure and start from PowerShell
+
+Run from the repository root with the existing PostgreSQL `.env` in place.
+Use Python 3.12 for `.venv-storage` to keep Botocore's `python-dateutil` 2.x
+requirement separate from the existing pipeline's 4.x pin. Boto3 and Botocore
+are pinned to 1.44.23, and PyArrow is pinned to 26.0.1.
+
+```powershell
+python -m venv .venv-storage
+.\.venv-storage\Scripts\python.exe -m pip install -r requirements-storage.txt
+.\storage\scripts\Set-StorageEnvironment.ps1
+```
+
+If Windows disallows running `.ps1` files, display the helper with
+`Get-Content -Raw .\storage\scripts\Set-StorageEnvironment.ps1`, review its
+contents, and paste the script text into PowerShell from the repository root.
+
+Use the same Compose project name as the warehouse and Airflow. If those were
+started with `-p`, include that same option in `$storageCompose`.
+
+```powershell
+$storageCompose = @('--env-file', '.env', '--env-file', '.env.storage', '-f', 'compose.yaml', '-f', 'compose.storage.yaml')
+docker compose @storageCompose config --quiet
+if ($LASTEXITCODE -ne 0) { throw 'Storage Compose validation failed' }
+docker compose @storageCompose up -d --wait --wait-timeout 120 seaweedfs
+if ($LASTEXITCODE -ne 0) { throw 'SeaweedFS did not become healthy' }
+docker compose @storageCompose ps seaweedfs
+```
+
+On first run, the helper generates and stores local-only keys in `.env.storage`.
+Later runs reuse those keys. The file holds plaintext development credentials
+and is excluded from Git and Docker build contexts. The helper loads only Day 08
+settings into the current PowerShell process. Compose forwards only the two
+local keys under the `AWS_*` names SeaweedFS expects inside its container. Use
+`config --quiet` because expanded Compose configuration includes the keys.
+
+### Create buckets and verify authenticated access
+
+```powershell
+.\.venv-storage\Scripts\python.exe -m src.storage.init_buckets
+if ($LASTEXITCODE -ne 0) { throw 'Local bucket initialization failed' }
+.\.venv-storage\Scripts\python.exe -m src.storage.check_connection
+if ($LASTEXITCODE -ne 0) { throw 'Local storage smoke test failed' }
+
+# Offline unit tests with fixture credentials and stubbed S3 calls.
+.\.venv-storage\Scripts\python.exe -m pip install pytest==9.2.0
+.\.venv-storage\Scripts\python.exe -m pytest storage/tests -q
+
+# Stop storage while retaining its objects and the named volume.
+docker compose @storageCompose stop seaweedfs
+```
+
+Initialization is repeatable and creates `tourism-bronze`, `tourism-silver`
+and `tourism-gold` only when missing. The smoke test checks a signed bucket
+list and conditionally uploads one unique object under `_smoke-tests/day08/`
+in the bronze bucket. It compares the downloaded SHA-256 and cleans up using
+the upload's ETag and version ID when present. If the upload is rejected or
+its outcome is ambiguous, the check leaves the key alone.
+
+Python process settings override `.env.storage`. Local mode requires an
+explicit approved HTTP endpoint on port 8333 and uses path-style addressing.
+A same-network container can use `S3_ENDPOINT_URL=http://seaweedfs:8333` with
+the local keys supplied to that container. The Airflow deployment still uses
+its existing dependencies and configuration.
+
+The reusable client also supports future AWS use through an explicit
+`S3_BACKEND=aws` process setting. In that mode, unset `S3_ENDPOINT_URL`. The
+client ignores `.env.storage`, resolves AWS endpoints over HTTPS, and uses the
+standard AWS credential provider chain. Both Day 08 commands require local mode.
+
+### Publish and verify the data lake
+
+Run from the repository root after starting PostgreSQL and SeaweedFS and
+creating the three buckets. Install the publication dependencies into
+`.venv-storage` using `requirements-storage.txt` above. The commands use the
+warehouse connection settings from `.env` and local S3 settings from
+`.env.storage`.
+
+```powershell
+.\.venv-storage\Scripts\python.exe -m src.storage.publish_snapshot --year 2025 --dry-run
+.\.venv-storage\Scripts\python.exe -m src.storage.publish_snapshot --year 2025
+.\.venv-storage\Scripts\python.exe -m src.storage.verify_snapshot --year 2025
+```
+
+Dry-run validates the configured source partitions, checks their fingerprints
+against the last successful warehouse loads and checks temporary Parquet
+exports. It opens a read-only PostgreSQL transaction and makes no S3 requests.
+If the local files differ from the loaded inputs or the warehouse checks fail,
+publication stops. Load the intended source snapshot and rebuild dbt models
+through the existing warehouse workflow before retrying.
+
+- **Bronze** preserves the original SLTDA PDFs, Open-Meteo JSON, synthetic
+  booking CSVs and booking metadata. **Silver** preserves the validated
+  tourism CSVs and original quality reports, including approved warnings, and
+  adds four dbt view exports. The publisher reads only configured source
+  partitions.
+- **Gold** publishes five full dimensions and seven reporting-year fact and
+  mart tables. Bookings use check-in year. Each tabular export is one
+  Snappy-compressed Parquet file per reporting year or full dimension, ordered
+  by its key or grain. PostgreSQL numeric values remain exact decimals.
+  JSON and UUID fields in Parquet are stored as text.
+- Each successful publication writes one small JSON manifest under
+  `snapshots/year=YYYY/` in the gold bucket. It lists the exact content-addressed
+  keys, SHA-256 hashes, sizes, row counts, schemas and lineage. A manifest
+  becomes visible only after every object has been downloaded and verified.
+  Use the listed keys to read a snapshot. The shared object prefixes also
+  hold files from previous or incomplete publications.
+- Verification defaults to the latest committed manifest for the year. To
+  verify an earlier one, pass `--snapshot-id` with the identifier from its
+  manifest filename. Verification checks the downloaded bytes and reconciles
+  the Parquet figures against the current read-only warehouse. A past snapshot
+  can still be retrieved if its figures differ from the current warehouse.
+  The frozen 2025 reconciliation applies only to 2025.
+
+### Publish through Airflow
+
+From the repository root in PowerShell, load both local configurations and
+use the same Compose project name as the existing warehouse. Build the shared
+Airflow image through `airflow-init` once.
+
+```powershell
+.\airflow\scripts\Set-AirflowEnvironment.ps1
+.\storage\scripts\Set-StorageEnvironment.ps1
+$lakeCompose = @('--env-file', '.env', '--env-file', '.env.storage', '-f', 'compose.yaml', '-f', 'compose.airflow.yaml', '-f', 'compose.storage.yaml', '-f', 'compose.storage-airflow.yaml')
+
+docker compose @lakeCompose config --quiet
+if ($LASTEXITCODE -ne 0) { throw 'Lake Airflow Compose validation failed' }
+docker compose @lakeCompose build airflow-init
+if ($LASTEXITCODE -ne 0) { throw 'Airflow image build failed' }
+docker compose @lakeCompose up -d --wait postgres seaweedfs
+if ($LASTEXITCODE -ne 0) { throw 'Warehouse or SeaweedFS did not become healthy' }
+.\.venv-storage\Scripts\python.exe -m src.storage.init_buckets
+if ($LASTEXITCODE -ne 0) { throw 'Local bucket initialization failed' }
+docker compose @lakeCompose up -d --no-build --wait airflow-api-server airflow-scheduler airflow-dag-processor
+if ($LASTEXITCODE -ne 0) { throw 'Airflow did not become healthy' }
+```
+
+Unpause `tourism_data_lake_pipeline` in the Airflow UI and choose **Trigger**.
+The reporting year defaults to `2025`. The DAG runs on demand and allows one
+active run. Follow the `publish_manifest` log for the final snapshot key.
+The scheduler reads the local credentials through a Compose secret and uses
+`http://seaweedfs:8333`. The Day 06 Compose stack can still run independently.
+See the [lake orchestration guide](docs/airflow_orchestration.md#day-08-data-lake-orchestration)
+for retry behavior, consistency guarantees and optional triggering after a
+warehouse replay.
 
 ## Tests
 

@@ -148,7 +148,7 @@ def validate_dataset(dataset):
     run_command(f"validate_{dataset}", arguments + source_args(dataset, mode), year, timeout=270, invalid_exit=2)
 
 
-@task(do_xcom_push=False, retries=2, execution_timeout=timedelta(minutes=15))
+@task(do_xcom_push=False, retries=2, execution_timeout=timedelta(minutes=15), pool="tourism_warehouse")
 def load_dataset(dataset):
     year, force, mode = parameters()
     arguments = [PIPELINE_PYTHON.as_posix(), "-m", "src.loading.load_data", "--dataset", dataset, "--year", str(year)]
@@ -208,7 +208,7 @@ def snapshot_pipeline():
     validations = [validate_dataset.override(task_id=f"validate_{name}")(name) for name in DATASETS]
     loads = [load_dataset.override(task_id=f"load_{name}")(name) for name in DATASETS]
     debug = run_dbt.override(task_id="dbt_debug", retries=2, execution_timeout=timedelta(minutes=3))("debug", 150)
-    build = run_dbt.override(task_id="dbt_build")("build", 1770)
+    build = run_dbt.override(task_id="dbt_build", pool="tourism_warehouse", pool_slots=3)("build", 1770)
 
     start >> config >> route >> [replay, staged_reports]
     staged_reports >> weather

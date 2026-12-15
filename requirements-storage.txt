@@ -1,0 +1,14 @@
+# Use a separate Python 3.12 environment for local storage.
+boto3==1.44.23
+botocore==1.44.23
+pyarrow==26.0.1
+python-dotenv==1.2.4
+
+# Shared warehouse connection and source validators used by publication.
+SQLAlchemy==2.0.53
+psycopg[binary]==3.3.9
+requests==2.34.2
+pdfplumber==0.11.9
+pypdfium2==5.15.2
+numpy==2.5.5
+pandas==3.1.2

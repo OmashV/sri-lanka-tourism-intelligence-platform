@@ -1,8 +1,10 @@
 .venv/
 .venv-dbt/
+.venv-storage/
 .env
 .env.*
 !.env.example
+!.env.storage.example
 .airflow-local/
 __pycache__/
 *.pyc

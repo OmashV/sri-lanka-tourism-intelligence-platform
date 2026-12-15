@@ -2,6 +2,7 @@
 **
 !requirements.txt
 !requirements-dbt.txt
+!requirements-storage.txt
 !airflow/Dockerfile
 !airflow/dags/**/*.py
 !airflow/scripts/init_auth.py
@@ -12,6 +13,7 @@
 !src/database/check_connection.py
 !src/ingestion/**/*.py
 !src/loading/**/*.py
+!src/storage/**/*.py
 !sql/verification/airflow_snapshot.sql
 !dbt/dbt_project.yml
 !dbt/profiles.yml
@@ -21,7 +23,9 @@
 !dbt/seeds/locations.csv
 !dbt/tests/**/*.sql
 
+# Keep warehouse, Airflow and local S3 credentials out of build contexts.
 **/.env*
+**/.aws
 **/.git
 **/.venv*
 **/.airflow-local

@@ -141,3 +141,67 @@ docker compose @airflowCompose run --rm --no-deps --entrypoint /opt/tourism/venv
 ```
 
 The existing Windows `pytest tests/` command remains independent of Airflow.
+
+## Day 08 data lake orchestration
+
+Use the [Day 08 startup instructions](../README.md#publish-through-airflow) to
+start the optional SeaweedFS overlay and prepare the three buckets. The
+scheduler runs storage commands in `/opt/tourism/venvs/storage` and reads
+`.env.storage` through a scheduler-only Compose secret. The source dataset
+mounts stay read-only. Unpause `tourism_data_lake_pipeline` and select **Trigger**
+in the UI. The `year` parameter accepts integers from `1000` to `9998` and
+defaults to `2025`.
+
+```mermaid
+flowchart TD
+    start --> validate_configuration --> verify_source_snapshot
+    verify_source_snapshot --> publish_bronze --> publish_silver --> publish_gold
+    publish_gold --> verify_objects --> publish_manifest --> pipeline_complete
+```
+
+### Warehouse coordination and consistency
+
+The `tourism_warehouse` pool lets the three staging loaders run in parallel
+at one slot each. A dbt build or lake export occupies all three slots. During
+export, PostgreSQL holds relation locks in one read-only, repeatable-read
+transaction so dbt cannot swap the selected relations. The export compares
+row load timestamps across Silver and Gold to catch staged inputs that are
+waiting for a rebuild. Run manual warehouse rebuilds outside this workflow
+after active warehouse and lake export tasks finish. [Airflow pools](https://airflow.apache.org/docs/apache-airflow/3.4.0/administration-and-deployment/pools.html)
+
+Each run receives a snapshot ID and a directory on `airflow_lake_runs` at
+`/opt/tourism/lake`. The source copies, Parquet exports and upload plan become
+available to later tasks as one prepared directory. Each upload uses only its
+tier's entries. Verification downloads all planned objects and records proof
+for that exact plan before the manifest task can run. A retry after an
+uncertain manifest write succeeds only if the stored manifest matches the
+saved copy. The volume retains prepared files for task recovery.
+
+### Retries and optional chaining
+
+Storage tasks allow two retries, three minutes apart, for service failures or
+timeouts. Invalid parameters, missing setup and invalid source data fail immediately. To retry
+an upload after fixing local connectivity, clear the failed task and its
+downstream tasks in the same run. They reuse its snapshot ID and prepared
+objects. Trigger a new run after changing inputs so it prepares a new
+snapshot. A failed upload or verification leaves the final task in an
+upstream-failed state and preserves previously committed snapshots.
+
+After a standalone lake run succeeds, you can trigger the lake DAG with the
+same reporting year after `tourism_snapshot_pipeline` succeeds in
+`mode=replay`. For automatic chaining, attach the Standard provider's
+`TriggerDagRunOperator` downstream of the warehouse DAG's
+`pipeline_complete`, with an all-success dependency and a replay-only
+condition. Set `trigger_dag_id="tourism_data_lake_pipeline"` and pass
+`conf={"year": <reporting year>}` as an integer. If templating the year, enable
+native template rendering on the warehouse DAG. Leave the child DAG
+unpaused. The replay condition matters because refresh mode writes to its
+own run directory and the lake DAG reads the configured replay mounts.
+The shipped DAGs have no automatic trigger.
+
+Run the DAG import and dependency tests in the core Airflow environment.
+They mock subprocess execution and reject network connections during import.
+
+```powershell
+docker compose @lakeCompose run --rm --no-deps --entrypoint python airflow-init -m unittest discover -s /opt/airflow/tests -p test_tourism_data_lake_pipeline.py -v
+```

@@ -1,0 +1,38 @@
+# Layer on top of compose.yaml in the existing Compose project.
+services:
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15
+    command:
+      - mini
+      - -dir=/data
+      - -ip.bind=0.0.0.0
+      - -s3.port=8333
+      - -s3.config=/etc/seaweedfs/local-s3.json
+      - -s3.iam=false
+      - -s3.autoCreateBucket=false
+      - -webdav=false
+      - -admin.ui=false
+    restart: unless-stopped
+    environment:
+      AWS_ACCESS_KEY_ID: ${LOCAL_S3_ACCESS_KEY:?Run storage/scripts/Set-StorageEnvironment.ps1}
+      AWS_SECRET_ACCESS_KEY: ${LOCAL_S3_SECRET_KEY:?Run storage/scripts/Set-StorageEnvironment.ps1}
+    ports:
+      - '127.0.0.1:8333:8333'
+    volumes:
+      - seaweedfs_data:/data
+      - type: bind
+        source: ./storage/seaweedfs/s3.json
+        target: /etc/seaweedfs/local-s3.json
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      # An unsigned ListBuckets request must be denied. A 200 is unhealthy.
+      test: ['CMD-SHELL', 'test "$$(curl --noproxy "*" -sS --max-time 3 -o /dev/null -w "%{http_code}" http://127.0.0.1:8333/)" = 403']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+volumes:
+  seaweedfs_data:

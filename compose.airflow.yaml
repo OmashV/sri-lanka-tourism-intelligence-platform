@@ -52,7 +52,13 @@ services:
     depends_on:
       airflow-metadata:
         condition: service_healthy
-    command: [bash, -ec, 'airflow db migrate && python /opt/airflow/scripts/init_auth.py']
+    command:
+      - bash
+      - -ec
+      - >-
+        airflow db migrate &&
+        python /opt/airflow/scripts/init_auth.py &&
+        airflow pools set tourism_warehouse 3 'Coordinate warehouse staging, dbt builds and lake exports'
     volumes:
       - airflow_auth:/opt/airflow/auth
 
