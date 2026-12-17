@@ -1,0 +1,117 @@
+table Weather
+	lineageTag: c000873e-2727-4783-869e-915ce7781c57
+
+	column weather_key
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 8cb8d6d0-70b7-43ad-bc8c-29c5699b62ff
+		summarizeBy: none
+		sourceColumn: weather_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column date_key
+		dataType: int64
+		formatString: 0
+		sourceProviderType: int
+		lineageTag: 8c86dd96-ad99-4748-8c50-463716175c43
+		summarizeBy: none
+		sourceColumn: date_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column location_key
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 50fa1610-772b-4e00-be26-68c90fa8ac5c
+		summarizeBy: none
+		sourceColumn: location_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column location_id
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: f6391b6a-7ea6-4594-8757-fdd5b1a54807
+		summarizeBy: none
+		sourceColumn: location_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column weather_date
+		dataType: dateTime
+		formatString: Long Date
+		sourceProviderType: date
+		lineageTag: ec06834b-2c93-4aba-9c75-290471e5ede7
+		summarizeBy: none
+		sourceColumn: weather_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column temperature_max_c
+		dataType: double
+		sourceProviderType: decimal
+		lineageTag: 542c4b5e-a900-4339-9f26-c8fc6a39606c
+		summarizeBy: sum
+		sourceColumn: temperature_max_c
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column temperature_min_c
+		dataType: double
+		sourceProviderType: decimal
+		lineageTag: 2cc75b1b-58df-412e-84aa-8a31f44875a1
+		summarizeBy: sum
+		sourceColumn: temperature_min_c
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column precipitation_mm
+		dataType: double
+		sourceProviderType: decimal
+		lineageTag: d5f9731b-0b57-4717-93be-b615315ac4d7
+		summarizeBy: sum
+		sourceColumn: precipitation_mm
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column source_file
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 219ce25c-5458-4d76-8577-3e7dace2e71a
+		summarizeBy: none
+		sourceColumn: source_file
+
+		annotation SummarizationSetBy = Automatic
+
+	column loaded_at
+		dataType: dateTime
+		formatString: General Date
+		sourceProviderType: datetime2
+		lineageTag: fe82bdd8-10eb-409e-ad6c-384fd75996e7
+		summarizeBy: none
+		sourceColumn: loaded_at
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Weather = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("127.0.0.1:5434", "tourism_dw"),
+				    gold_fact_weather_daily = Source{[Schema="gold",Item="fact_weather_daily"]}[Data]
+				in
+				    gold_fact_weather_daily
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

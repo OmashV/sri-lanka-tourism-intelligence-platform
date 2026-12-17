@@ -1,0 +1,139 @@
+{
+  "version": "1.1.0",
+  "diagrams": [
+    {
+      "ordinal": 0,
+      "scrollPosition": {
+        "x": 334.39999389648438,
+        "y": 308
+      },
+      "nodes": [
+        {
+          "location": {
+            "x": 1423.8658585706826,
+            "y": 367.55330434682332
+          },
+          "nodeIndex": "_Measures",
+          "nodeLineageTag": "99432915-8f9a-46d9-84cc-7befa30f1fd9",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 899.90999271806993,
+            "y": 453.13730357035558
+          },
+          "nodeIndex": "Bookings",
+          "nodeLineageTag": "4105e0d2-4cc9-41f1-99b5-fbd4b3499315",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 610.65910393070931,
+            "y": 809.10660869364676
+          },
+          "nodeIndex": "Country",
+          "nodeLineageTag": "dd31ab68-6661-4d48-93dc-279452b1b82f",
+          "size": {
+            "height": 176,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 611.24951647837509,
+            "y": 303.43453814423134
+          },
+          "nodeIndex": "Date",
+          "nodeLineageTag": "a0bec1b4-3c56-4d2c-adac-fa273d60551a",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1189.8658585706826,
+            "y": 620.70892600025172
+          },
+          "nodeIndex": "Hotel",
+          "nodeLineageTag": "3d5d8455-ca2a-4e61-9e7e-a4d9196261b3",
+          "size": {
+            "height": 176,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1005.9960095843969,
+            "y": 196.86537756691359
+          },
+          "nodeIndex": "Location",
+          "nodeLineageTag": "23b77918-fb1a-462f-b19e-b7a31c81c202",
+          "size": {
+            "height": 200,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 50,
+            "y": 25.916493262122458
+          },
+          "nodeIndex": "Market",
+          "nodeLineageTag": "3796fd97-a021-4972-819d-12735ad65106",
+          "size": {
+            "height": 224,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 322.79830863689017,
+            "y": 303.72198070980426
+          },
+          "nodeIndex": "Tourism",
+          "nodeLineageTag": "63191ef5-936f-4385-a291-d461c6f6f79b",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 718.94994430709119,
+            "y": -50
+          },
+          "nodeIndex": "Weather",
+          "nodeLineageTag": "c000873e-2727-4783-869e-915ce7781c57",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        }
+      ],
+      "name": "All tables",
+      "zoomValue": 100,
+      "pinKeyFieldsToTop": false,
+      "showExtraHeaderInfo": false,
+      "hideKeyFieldsWhenCollapsed": false,
+      "tablesLocked": false
+    }
+  ],
+  "selectedDiagram": "All tables",
+  "defaultDiagram": "All tables"
+}

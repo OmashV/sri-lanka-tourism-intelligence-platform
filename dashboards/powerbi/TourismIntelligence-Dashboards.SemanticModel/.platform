@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SemanticModel",
+    "displayName": "TourismIntelligence-Dashboards"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "06f32451-9da2-4a42-9d79-ae9dc122875f"
+  }
+}

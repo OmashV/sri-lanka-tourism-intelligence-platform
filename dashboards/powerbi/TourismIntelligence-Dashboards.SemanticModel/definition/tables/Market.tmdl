@@ -1,0 +1,71 @@
+table Market
+	lineageTag: 3796fd97-a021-4972-819d-12735ad65106
+
+	column market_key
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 4206a59b-d832-4819-8e0d-bf0a94cb616c
+		summarizeBy: none
+		sourceColumn: market_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column region
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 6cdc54c3-7866-490e-abe0-5ac7f5441a25
+		summarizeBy: none
+		sourceColumn: region
+
+		annotation SummarizationSetBy = Automatic
+
+	column subregion
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 0b067324-c778-49f2-a0c3-397ec8b1aab9
+		summarizeBy: none
+		sourceColumn: subregion
+
+		annotation SummarizationSetBy = Automatic
+
+	column market_name
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 34783c1c-fb49-463e-b047-8df298aff787
+		summarizeBy: none
+		sourceColumn: market_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_other
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		sourceProviderType: bit
+		lineageTag: 2582b2d4-8ce6-4d4b-a77b-fd7dc4e39891
+		summarizeBy: none
+		sourceColumn: is_other
+
+		annotation SummarizationSetBy = Automatic
+
+	column country_key
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 1a750484-4b6f-4a34-9014-8ee846060b22
+		summarizeBy: none
+		sourceColumn: country_key
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Market = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("127.0.0.1:5434", "tourism_dw"),
+				    gold_dim_market = Source{[Schema="gold",Item="dim_market"]}[Data]
+				in
+				    gold_dim_market
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

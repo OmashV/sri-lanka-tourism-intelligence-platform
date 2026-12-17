@@ -1,7 +1,7 @@
 # Day 06 snapshot orchestration
 
 `tourism_snapshot_pipeline` replays or refreshes source files through the
-existing Day 04 loaders and Day 05 dbt project. The [Day 06 README instructions](../README.md#day-06--local-airflow)
+existing loaders and dbt project. The [Airflow quick start](quickstart.md#start-airflow)
 set up the Airflow Compose services. Rebuild the image after DAG or code
 changes and ensure the existing warehouse service is running in the same
 Compose project.
@@ -41,7 +41,7 @@ In the Airflow UI, select `tourism_snapshot_pipeline`, unpause it and choose
 partitions through the existing loader.
 
 From the repository root in PowerShell, use the same `$airflowCompose` arguments
-and secret setup as the README. The default trigger needs no JSON argument.
+and secret setup as the quick start. The default trigger needs no JSON argument.
 
 ```powershell
 docker compose @airflowCompose exec -T airflow-scheduler airflow dags unpause tourism_snapshot_pipeline
@@ -140,7 +140,7 @@ docker run --rm --network none --entrypoint python tourism-airflow:3.4.0-python3
 
 ## Day 08 data lake orchestration
 
-Use the [Day 08 startup instructions](../README.md#publish-through-airflow) to
+Use the [lake startup instructions](quickstart.md#publish-through-airflow) to
 start the optional SeaweedFS overlay and prepare the three buckets. The
 scheduler runs storage commands in `/opt/tourism/venvs/storage` and reads
 `.env.storage` through a scheduler-only Compose secret. The source dataset

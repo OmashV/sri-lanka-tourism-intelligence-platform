@@ -1,0 +1,281 @@
+table _Measures
+	lineageTag: 99432915-8f9a-46d9-84cc-7befa30f1fd9
+
+	measure 'Additional Tourist Arrivals' =
+			
+			[Total Tourist Arrivals] - [Prior Year Arrivals]
+		formatString: 0
+		displayFolder: Tourism
+		lineageTag: 1774c1e1-21bd-443c-ae60-adce81cf5714
+
+	measure 'ADR USD' =
+			
+			DIVIDE(
+			    [Realized Revenue USD],
+			    [Completed Room Nights]
+			)
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		displayFolder: Revenue
+		lineageTag: ab4f29bf-1826-4dbc-954d-c06094cc663c
+
+		annotation PBI_FormatHint = {"currencyCulture":"en-US"}
+
+	measure 'Air Arrival Share' =
+			
+			DIVIDE(
+			    [Air Arrivals],
+			    [Total Tourist Arrivals]
+			)
+		formatString: 0.00%;-0.00%;0.00%
+		displayFolder: Tourism
+		lineageTag: 06d50caa-6b55-4fcc-a3f7-71425aa2fded
+
+	measure 'Air Arrivals' =
+			
+			SUM('Tourism'[arrivals_by_air])
+		formatString: 0
+		displayFolder: Tourism
+		lineageTag: 06626537-43be-4d57-9f94-f3e5dcca34a2
+
+	measure 'Average Completed Booking Value USD' =
+			
+			DIVIDE(
+			    [Realized Revenue USD],
+			    [Completed Bookings]
+			)
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		displayFolder: Revenue
+		lineageTag: cf6d39dc-7e5f-4ed3-ab80-b73a38660133
+
+		annotation PBI_FormatHint = {"currencyCulture":"en-US"}
+
+	measure 'Average Maximum Temperature' =
+			
+			AVERAGE('Weather'[temperature_max_c])
+		formatString: 0.00
+		displayFolder: Weather
+		lineageTag: 1f5c1cdb-dfb1-4a01-b924-f88f3e79a769
+
+	measure 'Average Minimum Temperature' =
+			
+			AVERAGE('Weather'[temperature_min_c])
+		formatString: 0.00
+		displayFolder: Weather
+		lineageTag: 0a9d313a-6d5a-46d5-84ce-462466d84925
+
+	measure 'Bookings by Creation Date' =
+			
+			CALCULATE(
+			    [Total Bookings],
+			    USERELATIONSHIP(
+			        'Date'[date_key],
+			        'Bookings'[booking_date_key]
+			    )
+			)
+		formatString: 0
+		displayFolder: Booking
+		lineageTag: f20c2743-40d5-46e7-b1a4-072d3eab8014
+
+	measure 'Cancellation Rate' =
+			
+			DIVIDE(
+			    [Cancelled Bookings],
+			    [Total Bookings]
+			)
+		formatString: 0.00%;-0.00%;0.00%
+		displayFolder: Booking
+		lineageTag: c71f0ab9-43f8-4f19-99a1-4fa28ad505f3
+
+	measure 'Cancelled Bookings' =
+			
+			CALCULATE(
+			    [Total Bookings],
+			    KEEPFILTERS('Bookings'[booking_status] = "cancelled")
+			)
+		formatString: 0
+		displayFolder: Booking
+		lineageTag: d65f31d0-3863-4e3a-ab49-48a8e6199437
+
+	measure 'Completed Bookings' =
+			
+			CALCULATE(
+			    [Total Bookings],
+			    KEEPFILTERS('Bookings'[booking_status] = "completed")
+			)
+		formatString: 0
+		displayFolder: Booking
+		lineageTag: de533bec-4059-42b8-ba3b-6b8e492473cc
+
+	measure 'Completed Room Nights' =
+			
+			SUM('Bookings'[completed_room_nights])
+		formatString: 0
+		displayFolder: Booking
+		lineageTag: ece0bdd8-3921-43e8-92dd-65c513a29fc9
+
+	measure 'Completion Rate' =
+			
+			DIVIDE(
+			    [Completed Bookings],
+			    [Total Bookings]
+			)
+		formatString: #,0.00%;-#,0.00%;#,0.00%
+		displayFolder: Booking
+		lineageTag: cfe70314-fadc-4f41-af83-2d1dc7f42892
+
+	measure 'Country Market Share' =
+			
+			DIVIDE(
+			    [Total Tourist Arrivals],
+			    CALCULATE(
+			        [Total Tourist Arrivals],
+			        REMOVEFILTERS('Country')
+			    )
+			)
+		formatString: 0.00%;-0.00%;0.00%
+		displayFolder: Tourism
+		lineageTag: 5c964bd6-13e6-40bd-977b-6c17493f45c2
+
+	measure 'No Show Bookings' =
+			
+			CALCULATE(
+			    [Total Bookings],
+			    KEEPFILTERS('Bookings'[booking_status] = "no_show")
+			)
+		formatString: 0
+		displayFolder: Booking
+		lineageTag: 5ad2ed05-5055-4aac-8387-a1efb52a6bdc
+
+	measure 'Number of Hotels' =
+			
+			DISTINCTCOUNT('Hotel'[hotel_key])
+		formatString: 0
+		displayFolder: Booking
+		lineageTag: 3b77dfb3-6632-4f95-b23b-b2c09d3dfebe
+
+	measure 'Prior Year Arrivals' =
+			
+			SUM('Tourism'[previous_year_arrivals])
+		formatString: 0
+		displayFolder: Tourism
+		lineageTag: b03ab3bb-92a7-4080-9293-a1a413ebc243
+
+	measure 'Quoted Booking Value USD' =
+			
+			SUM('Bookings'[quoted_amount_usd])
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		displayFolder: Revenue
+		lineageTag: a97b211e-1ee1-4665-bf76-b72cda6a1cd6
+
+		annotation PBI_FormatHint = {"currencyCulture":"en-US"}
+
+	measure 'Rainy Day Observations' =
+			
+			CALCULATE(
+			    COUNTROWS('Weather'),
+			    'Weather'[precipitation_mm] >= 1
+			)
+		formatString: 0
+		displayFolder: Weather
+		lineageTag: 8911fdac-2d30-41d3-a3b3-17960fddde7a
+
+	measure 'Realized Revenue USD' =
+			
+			SUM('Bookings'[realized_revenue_usd])
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		displayFolder: Revenue
+		lineageTag: 50ab0ee9-7f6f-4c6d-899d-87680348ec0e
+
+		annotation PBI_FormatHint = {"currencyCulture":"en-US"}
+
+	measure 'Sea Arrivals' =
+			
+			SUM('Tourism'[arrivals_by_sea])
+		formatString: 0
+		displayFolder: Tourism
+		lineageTag: e71c3df8-7d84-44da-ab50-5cf8f3f63f26
+
+	measure 'Total Bookings' =
+			
+			COUNTROWS('Bookings')
+		formatString: 0
+		displayFolder: Booking
+		lineageTag: 9cb7e151-c396-4386-8c10-1fb10536a357
+
+	measure 'Total Guests' =
+			
+			SUM('Bookings'[guests])
+		formatString: 0
+		displayFolder: Booking
+		lineageTag: c9fd8107-3fd1-4bdc-a176-8b949eda6bba
+
+	measure 'Total Precipitation MM' =
+			
+			SUM('Weather'[precipitation_mm])
+		formatString: 0.00
+		displayFolder: Weather
+		lineageTag: 55d040b3-1f17-42a6-9d46-823bb37f9dc1
+
+	measure 'Total Tourist Arrivals' =
+			
+			SUM('Tourism'[total_arrivals])
+		formatString: 0
+		displayFolder: Tourism
+		lineageTag: 1134f838-ce4c-4d1d-abd1-1975386b326d
+
+	measure 'Tourist Arrival Growth' =
+			
+			DIVIDE(
+			    [Total Tourist Arrivals] - [Prior Year Arrivals],
+			    [Prior Year Arrivals]
+			)
+		formatString: 0.00%;-0.00%;0.00%
+		displayFolder: Tourism
+		lineageTag: 5b4a0810-3272-4c09-8b33-0a6a0c717c4b
+
+	measure 'Weather Observations' =
+			
+			COUNTROWS('Weather')
+		formatString: 0
+		displayFolder: Weather
+		lineageTag: 6f09f97b-1a53-4d43-8521-12cb84989389
+
+	measure 'YTD Tourist Arrivals' =
+			
+			TOTALYTD(
+			    [Total Tourist Arrivals],
+			    'Date'[calendar_date]
+			)
+		formatString: 0
+		displayFolder: Tourism
+		lineageTag: 8d6e7d2a-f323-436f-b8b2-a1a7cbd6e79f
+
+	measure 'Non Cancelled Bookings' =
+			CALCULATE(
+			    [Total Bookings],
+			    KEEPFILTERS('Bookings'[booking_status] <> "cancelled")
+			)
+		formatString: #,0
+		displayFolder: Booking
+		lineageTag: 39dcbc5d-cde1-4abd-b149-5d4bb082c2c4
+
+	column Placeholder
+		dataType: string
+		isHidden
+		lineageTag: 1b3a03d7-9bf0-4784-bc34-842a0b34b181
+		summarizeBy: none
+		sourceColumn: Placeholder
+
+		annotation SummarizationSetBy = Automatic
+
+	partition _Measures = m
+		mode: import
+		source =
+				let
+				    Source = Table.FromRows(Json.Document(Binary.Decompress(Binary.FromText("i44FAA==", BinaryEncoding.Base64), Compression.Deflate)), let _t = ((type nullable text) meta [Serialized.Text = true]) in type table [Placeholder = _t]),
+				    #"Changed Type" = Table.TransformColumnTypes(Source,{{"Placeholder", type text}})
+				in
+				    #"Changed Type"
+
+	annotation PBI_ResultType = Table
+

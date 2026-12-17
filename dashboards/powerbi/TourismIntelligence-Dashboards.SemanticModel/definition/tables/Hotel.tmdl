@@ -1,0 +1,53 @@
+table Hotel
+	lineageTag: 3d5d8455-ca2a-4e61-9e7e-a4d9196261b3
+
+	column hotel_key
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: bf320036-f3ec-4dce-976d-24f9fc442abf
+		summarizeBy: none
+		sourceColumn: hotel_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column hotel_id
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 4621f7a7-498e-4c0d-a471-42af657c7f61
+		summarizeBy: none
+		sourceColumn: hotel_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column location_key
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 38309238-c130-43e4-b106-5575a98c4697
+		summarizeBy: none
+		sourceColumn: location_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_synthetic
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		sourceProviderType: bit
+		lineageTag: 1b1f74c6-0d72-4d12-a163-d9cbcf5934f9
+		summarizeBy: none
+		sourceColumn: is_synthetic
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Hotel = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("127.0.0.1:5434", "tourism_dw"),
+				    gold_dim_hotel = Source{[Schema="gold",Item="dim_hotel"]}[Data]
+				in
+				    gold_dim_hotel
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

@@ -1,0 +1,269 @@
+table Tourism
+	lineageTag: 63191ef5-936f-4385-a291-d461c6f6f79b
+
+	column tourism_arrival_key
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 60490ef9-d2fb-47d6-975a-cbf8119acea3
+		summarizeBy: none
+		sourceColumn: tourism_arrival_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column date_key
+		dataType: int64
+		formatString: 0
+		sourceProviderType: int
+		lineageTag: 5a738c70-9549-47b6-9561-172a80090139
+		summarizeBy: none
+		sourceColumn: date_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column market_key
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 4d690959-1228-4558-a61f-63ced2fecad8
+		summarizeBy: none
+		sourceColumn: market_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column country_key
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 8ac08482-0a46-4d65-96b0-1f4540b87734
+		summarizeBy: none
+		sourceColumn: country_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column year
+		dataType: int64
+		formatString: 0
+		sourceProviderType: int
+		lineageTag: 68dd3ae6-52cf-4b0b-99e7-dc9654f926a5
+		summarizeBy: sum
+		sourceColumn: year
+
+		annotation SummarizationSetBy = Automatic
+
+	column month
+		dataType: int64
+		formatString: 0
+		sourceProviderType: int
+		lineageTag: 67dbd1e6-8d98-4b19-96d0-0930d92d4aef
+		summarizeBy: sum
+		sourceColumn: month
+
+		annotation SummarizationSetBy = Automatic
+
+	column reporting_month
+		dataType: dateTime
+		formatString: Long Date
+		sourceProviderType: date
+		lineageTag: 34c2b750-22e5-4dff-9e52-8586e448d5c7
+		summarizeBy: none
+		sourceColumn: reporting_month
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column arrivals_by_air
+		dataType: int64
+		formatString: 0
+		sourceProviderType: bigint
+		lineageTag: 2364caf6-c107-4fc9-8f38-cd8fb0c5d586
+		summarizeBy: sum
+		sourceColumn: arrivals_by_air
+
+		annotation SummarizationSetBy = Automatic
+
+	column arrivals_by_sea
+		dataType: int64
+		formatString: 0
+		sourceProviderType: bigint
+		lineageTag: 66c1dddb-b03e-4a8f-93fe-508cbfac47d6
+		summarizeBy: sum
+		sourceColumn: arrivals_by_sea
+
+		annotation SummarizationSetBy = Automatic
+
+	column total_arrivals
+		dataType: int64
+		formatString: 0
+		sourceProviderType: bigint
+		lineageTag: 5abb4560-0fb0-43b5-a588-3b3f444474a6
+		summarizeBy: sum
+		sourceColumn: total_arrivals
+
+		annotation SummarizationSetBy = Automatic
+
+	column previous_year_arrivals
+		dataType: int64
+		formatString: 0
+		sourceProviderType: bigint
+		lineageTag: 81386408-d847-49f8-8d87-5bbdf9885660
+		summarizeBy: sum
+		sourceColumn: previous_year_arrivals
+
+		annotation SummarizationSetBy = Automatic
+
+	column published_yoy_change_pct
+		dataType: double
+		sourceProviderType: decimal
+		lineageTag: 52ba9719-2220-40d8-bb1a-e5965be0ffbf
+		summarizeBy: sum
+		sourceColumn: published_yoy_change_pct
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column published_ytd_arrivals
+		dataType: int64
+		formatString: 0
+		sourceProviderType: bigint
+		lineageTag: 975c49c1-ad82-49f5-ab2a-a7e2c893faf8
+		summarizeBy: sum
+		sourceColumn: published_ytd_arrivals
+
+		annotation SummarizationSetBy = Automatic
+
+	column published_previous_year_ytd_arrivals
+		dataType: int64
+		formatString: 0
+		sourceProviderType: bigint
+		lineageTag: af31f3e0-1365-404c-b2d9-868c6c1f9f86
+		summarizeBy: sum
+		sourceColumn: published_previous_year_ytd_arrivals
+
+		annotation SummarizationSetBy = Automatic
+
+	column published_ytd_change_pct
+		dataType: double
+		sourceProviderType: decimal
+		lineageTag: 4177153a-6fc9-4353-ad8f-f291ae103024
+		summarizeBy: sum
+		sourceColumn: published_ytd_change_pct
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column calculated_yoy_change_pct
+		dataType: double
+		sourceProviderType: decimal
+		lineageTag: fcd92c5a-a579-4614-865b-eca5d1f22e42
+		summarizeBy: sum
+		sourceColumn: calculated_yoy_change_pct
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column months_observed_ytd
+		dataType: int64
+		formatString: 0
+		sourceProviderType: bigint
+		lineageTag: d689b956-04e0-4b42-a3c7-aec5544ecea1
+		summarizeBy: sum
+		sourceColumn: months_observed_ytd
+
+		annotation SummarizationSetBy = Automatic
+
+	column prior_months_observed_ytd
+		dataType: int64
+		formatString: 0
+		sourceProviderType: bigint
+		lineageTag: 754242ca-0ecf-46a4-9b3b-2981179b5fdc
+		summarizeBy: sum
+		sourceColumn: prior_months_observed_ytd
+
+		annotation SummarizationSetBy = Automatic
+
+	column calculated_ytd_arrivals
+		dataType: double
+		sourceProviderType: decimal
+		lineageTag: 640b8f4e-d2cb-41a2-bf34-333c4a6b4511
+		summarizeBy: sum
+		sourceColumn: calculated_ytd_arrivals
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column calculated_previous_year_ytd_arrivals
+		dataType: double
+		sourceProviderType: decimal
+		lineageTag: c46fd7a1-e11a-4f42-a975-3f7335de83d6
+		summarizeBy: sum
+		sourceColumn: calculated_previous_year_ytd_arrivals
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column calculated_ytd_change_pct
+		dataType: double
+		sourceProviderType: decimal
+		lineageTag: 2aaa077a-3b35-4416-a093-f82607c17679
+		summarizeBy: sum
+		sourceColumn: calculated_ytd_change_pct
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column source_file
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 2be146c7-9247-484d-b2e7-d16eff9f169c
+		summarizeBy: none
+		sourceColumn: source_file
+
+		annotation SummarizationSetBy = Automatic
+
+	column source_page
+		dataType: int64
+		formatString: 0
+		sourceProviderType: int
+		lineageTag: 00c19057-001b-4eac-a686-2fe832aaf01d
+		summarizeBy: sum
+		sourceColumn: source_page
+
+		annotation SummarizationSetBy = Automatic
+
+	column source_csv
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: b0431752-43f4-49d7-b01c-d3c58c6a61dd
+		summarizeBy: none
+		sourceColumn: source_csv
+
+		annotation SummarizationSetBy = Automatic
+
+	column loaded_at
+		dataType: dateTime
+		formatString: General Date
+		sourceProviderType: datetime2
+		lineageTag: 13cc8b31-5656-4c47-a479-cf09c7f907f0
+		summarizeBy: none
+		sourceColumn: loaded_at
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Tourism = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("127.0.0.1:5434", "tourism_dw"),
+				    gold_fact_tourism_arrivals = Source{[Schema="gold",Item="fact_tourism_arrivals"]}[Data]
+				in
+				    gold_fact_tourism_arrivals
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

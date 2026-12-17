@@ -1,0 +1,65 @@
+table Location
+	lineageTag: 23b77918-fb1a-462f-b19e-b7a31c81c202
+
+	column location_key
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 3536cdca-cc12-41b0-b832-f807693f5864
+		summarizeBy: none
+		sourceColumn: location_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column location_id
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: f33eedee-7866-4025-8998-b4831f15e55a
+		summarizeBy: none
+		sourceColumn: location_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column location_name
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: c38e41df-6526-4712-8174-a5b6a632a29f
+		summarizeBy: none
+		sourceColumn: location_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column latitude
+		dataType: double
+		sourceProviderType: decimal
+		lineageTag: 5a2f9aaa-9fd9-4509-ac14-5c836d8b1227
+		summarizeBy: sum
+		sourceColumn: latitude
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column longitude
+		dataType: double
+		sourceProviderType: decimal
+		lineageTag: 02d2876e-b99b-4863-afd7-c4f677b2484b
+		summarizeBy: sum
+		sourceColumn: longitude
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition Location = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("127.0.0.1:5434", "tourism_dw"),
+				    gold_dim_location = Source{[Schema="gold",Item="dim_location"]}[Data]
+				in
+				    gold_dim_location
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

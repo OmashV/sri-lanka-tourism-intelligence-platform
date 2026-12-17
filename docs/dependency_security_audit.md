@@ -171,4 +171,4 @@ reported its expected skip with the dedicated database URL unset.
 The [local quality guide](local_quality_checks.md) gives the exact Windows and
 Linux audit and coverage commands. Use the [test suite commands](test_coverage_audit.md#run-each-suite)
 for the separate integration and DAG regressions. A Compose rebuild uses just
-`airflow-init` as in the [Airflow instructions](../README.md#day-06--local-airflow).
+`airflow-init` as in the [Airflow quick start](quickstart.md#start-airflow).

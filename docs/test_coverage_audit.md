@@ -132,7 +132,7 @@ python -m pytest -q -ra -m postgres_integration
 Supply `TOURISM_TEST_DATABASE_URL` for a disposable `tourism_dw_test` database
 owned by `tourism_dw_test_runner` to run the guarded test. The audit left that
 variable unset and observed the expected skip. See the
-[PostgreSQL test setup](../README.md#run-the-optional-postgresql-integration-test).
+[disposable PostgreSQL test setup](ci_cd_architecture.md#reproduce-locally).
 
 ### Disposable SeaweedFS integration
 

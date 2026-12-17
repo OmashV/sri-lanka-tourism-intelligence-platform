@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import posixpath
 import subprocess
 from pathlib import Path, PureWindowsPath
 from tempfile import TemporaryDirectory
@@ -44,18 +45,33 @@ def validate_compose():
     write_summary(f"- Compose — {len(COMPOSE_STACKS)} combinations validated without starting services.")
 
 
+def resolve_powerbi_reference(parent, reference, project_root, suffix, *, allow_parent=False):
+    relative = PureWindowsPath(reference) if isinstance(reference, str) else PureWindowsPath()
+    if (
+        relative.drive
+        or relative.root
+        or relative.suffix.lower() != suffix
+        or (not allow_parent and ".." in relative.parts)
+    ):
+        raise SystemExit(f"Invalid Power BI {suffix} reference under {parent}: {reference!r}")
+    target = Path(posixpath.normpath(parent.joinpath(*relative.parts).as_posix()))
+    if not target.is_relative_to(project_root):
+        raise SystemExit(f"Power BI {suffix} reference leaves the project folder: {target}")
+    return target
+
+
 def validate_powerbi():
     files = subprocess.check_output(["git", "ls-files", "-z", "--", "dashboards/powerbi"], cwd=ROOT)
     tracked = {Path(name) for name in files.decode("utf-8").split("\0") if name}
     documents = {
         path: json.loads((ROOT / path).read_text(encoding="utf-8-sig"))
         for path in tracked
-        if path.suffix.lower() in {".json", ".pbip", ".pbir", ".pbism"}
+        if path.suffix.lower() in {".json", ".pbip", ".pbir", ".pbism", ".bim"} or path.name == ".platform"
     }
     projects = {path: document for path, document in documents.items() if path.suffix.lower() == ".pbip"}
     if not projects:
         raise SystemExit("No tracked Power BI project descriptor found.")
-    untracked = 0
+    local_models = 0
     for path, project in sorted(projects.items()):
         artifacts = project.get("artifacts") if isinstance(project, dict) else None
         if not (isinstance(artifacts, list) and artifacts and isinstance(project.get("version"), str)):
@@ -63,22 +79,32 @@ def validate_powerbi():
         for artifact in artifacts:
             report = artifact.get("report") if isinstance(artifact, dict) else None
             reference = report.get("path") if isinstance(report, dict) else None
-            relative = PureWindowsPath(reference) if isinstance(reference, str) else PureWindowsPath()
-            if (
-                relative.drive
-                or relative.root
-                or ".." in relative.parts
-                or relative.suffix.lower() != ".report"
-            ):
-                raise SystemExit(f"Invalid relative Power BI report path in {path}")
-            report_path = path.parent.joinpath(*relative.parts)
-            tracked_report = any(report_path in item.parents for item in tracked)
-            if tracked_report and report_path / "definition.pbir" not in documents:
-                raise SystemExit(f"Tracked Power BI report is missing definition.pbir: {report_path}")
-            if not tracked_report:
-                print(f"Referenced report definition is outside the tracked checkout: {report_path}")
-                untracked += 1
-    message = f"Power BI — {len(documents)} tracked JSON metadata files checked, {untracked} report references outside checkout."
+            report_path = resolve_powerbi_reference(path.parent, reference, path.parent, ".report")
+            definition = documents.get(report_path / "definition.pbir")
+            if not isinstance(definition, dict):
+                raise SystemExit(
+                    f"Missing tracked Power BI report descriptor: {report_path / 'definition.pbir'}"
+                )
+            if not ({report_path / "report.json", report_path / "definition/report.json"} & documents.keys()):
+                raise SystemExit(f"Missing tracked Power BI report definition: {report_path}")
+
+            dataset = definition.get("datasetReference")
+            by_path = dataset.get("byPath") if isinstance(dataset, dict) else None
+            model_reference = by_path.get("path") if isinstance(by_path, dict) else None
+            model_path = resolve_powerbi_reference(
+                report_path, model_reference, path.parent, ".semanticmodel", allow_parent=True
+            )
+            if not isinstance(documents.get(model_path / "definition.pbism"), dict):
+                raise SystemExit(
+                    f"Missing tracked Power BI model descriptor: {model_path / 'definition.pbism'}"
+                )
+            if not ({model_path / "model.bim", model_path / "definition/model.tmdl"} & tracked):
+                raise SystemExit(f"Missing tracked Power BI model definition: {model_path}")
+            local_models += 1
+    message = (
+        f"Power BI — {len(documents)} tracked JSON metadata files checked, "
+        f"{local_models} report-to-model references resolved."
+    )
     print(message)
     write_summary(f"- {message}")
 

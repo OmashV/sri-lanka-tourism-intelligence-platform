@@ -3,7 +3,7 @@
   "artifacts": [
     {
       "report": {
-        "path": "TourismIntelligence.Report"
+        "path": "TourismIntelligence-Dashboards.Report"
       }
     }
   ],
