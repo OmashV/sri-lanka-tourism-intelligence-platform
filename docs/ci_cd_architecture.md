@@ -187,6 +187,8 @@ python3.12 scripts/ci/run_extended_integration.py lake
 
 ## Phase 2 local verification
 
+These Day 09 results predate the [Day 10 Power BI packaging](#power-bi-packaging).
+
 | Check | Observed result |
 | --- | --- |
 | Quality | `pip check` passed for all four clean Linux venvs. Ruff lint and formatting passed for 50 Python files. |
@@ -195,7 +197,7 @@ python3.12 scripts/ci/run_extended_integration.py lake
 | PostgreSQL | The mandatory integration case ran and passed against a disposable PostgreSQL 17 container. Its JUnit file contained one passing case. |
 | dbt | `debug`, `parse`, and `build` passed. All 16 models, 1 seed and 92 data tests ran successfully. The synthetic 2096 totals reconciled. |
 | Security | Clean Linux inventories passed strict pip-audit with zero known vulnerabilities and no skipped packages across 31 core, 35 storage, and 55 dbt packages. Gitleaks found no leaks in nine local commits. |
-| Configuration | actionlint passed for `ci.yml`. Five Compose combinations validated from a copy without local `.env` or `.env.storage`. One tracked PBIP descriptor passed static checks. Its report definition is outside Git. |
+| Configuration | actionlint passed for `ci.yml`. Five Compose combinations validated from a copy without local `.env` or `.env.storage`. One tracked PBIP descriptor passed static checks. Its report definition was outside Git at the time. |
 | Gate | A local check of the gate step returned 0 for all-success input and 1 for failure, cancellation, skip, and missing-result inputs. |
 
 ## Extended integration local verification
@@ -206,7 +208,7 @@ python3.12 scripts/ci/run_extended_integration.py lake
 | Lake | Three SeaweedFS authentication cases and one end-to-end case passed. The fixture produced 16 Parquet relations, 1,830 weather facts, 12 tourism facts, 1,200 arrivals, 12 bookings and USD 603.00 of realized revenue. Full verification passed, the second upload sent zero objects, and same-length corruption was detected. |
 | Shared dbt helper | The ordinary CI dbt fixture still passed its build and reconciliation. Both fixtures ran all 16 models, one seed and 92 data tests successfully. |
 | Test preservation | Compared current collection with the original Git revision. All 139 original IDs remain. The six refresh and five snapshot preflight tests have identical code at their relocated paths in `airflow/tests/pipeline/`. |
-| Static checks | Ruff lint and formatting passed across 54 Python files. actionlint passed for both workflows, six Compose combinations validated, and the Power BI descriptor validated with one missing report reference. |
+| Static checks | Ruff lint and formatting passed across 54 Python files. actionlint passed for both workflows, and six Compose combinations validated. The Day 09 Power BI check reported one missing report reference, before the report was packaged in Day 10. |
 | Gate | The shell step returned success for a successful job and failure for failed, cancelled, skipped and missing results. |
 | Publish review | Gitleaks found zero leaks in reachable Git history and in the pending publishable files. Git path review found no pending credential files, caches or datasets. Production Python changes compared with the original revision are formatting and import ordering. |
 
@@ -215,7 +217,7 @@ image. Its earlier runtime audit covered 444 package records with zero
 findings. A fresh build resolved all four Python environments and passed
 `pip check`, then Docker Desktop stopped responding while unpacking the image.
 The final checks and the four-inventory audit against that replacement image
-remain pending. Docker also did not confirm teardown of that retry’s disposable
+were pending at the end of the local run. Docker also did not confirm teardown of that retry’s disposable
 stack. The workflow builds and audits its own image on the runner.
 
 Both hosted workflows passed in the reported Day 09 baseline. View current runs in

@@ -45,9 +45,14 @@ def validate_compose():
     write_summary(f"- Compose — {len(COMPOSE_STACKS)} combinations validated without starting services.")
 
 
-def resolve_powerbi_reference(parent, reference, project_root, suffix):
+def resolve_powerbi_reference(parent, reference, project_root, suffix, *, allow_parent=False):
     relative = PureWindowsPath(reference) if isinstance(reference, str) else PureWindowsPath()
-    if relative.drive or relative.root or relative.suffix.lower() != suffix:
+    if (
+        relative.drive
+        or relative.root
+        or relative.suffix.lower() != suffix
+        or (not allow_parent and ".." in relative.parts)
+    ):
         raise SystemExit(f"Invalid Power BI {suffix} reference under {parent}: {reference!r}")
     target = Path(posixpath.normpath(parent.joinpath(*relative.parts).as_posix()))
     if not target.is_relative_to(project_root):
@@ -87,7 +92,7 @@ def validate_powerbi():
             by_path = dataset.get("byPath") if isinstance(dataset, dict) else None
             model_reference = by_path.get("path") if isinstance(by_path, dict) else None
             model_path = resolve_powerbi_reference(
-                report_path, model_reference, path.parent, ".semanticmodel"
+                report_path, model_reference, path.parent, ".semanticmodel", allow_parent=True
             )
             if not isinstance(documents.get(model_path / "definition.pbism"), dict):
                 raise SystemExit(

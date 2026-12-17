@@ -1,7 +1,7 @@
 # Sri Lanka Tourism Intelligence Platform
 
 [![CI](https://github.com/OmashV/sri-lanka-tourism-intelligence-platform/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/OmashV/sri-lanka-tourism-intelligence-platform/actions/workflows/ci.yml)
-[![Extended Integration](https://github.com/OmashV/sri-lanka-tourism-intelligence-platform/actions/workflows/integration.yml/badge.svg?branch=main)](https://github.com/OmashV/sri-lanka-tourism-intelligence-platform/actions/workflows/integration.yml)
+[![Extended Integration](https://github.com/OmashV/sri-lanka-tourism-intelligence-platform/actions/workflows/integration.yml/badge.svg?branch=main&event=workflow_dispatch)](https://github.com/OmashV/sri-lanka-tourism-intelligence-platform/actions/workflows/integration.yml)
 
 A local data engineering and business intelligence platform that turns Sri Lanka's monthly tourist arrival reports, destination weather, and simulated hotel bookings into a tested PostgreSQL warehouse, versioned data lake snapshots, and a Power BI report.
 
@@ -75,6 +75,8 @@ The recorded dbt build ran **16 models and 92 data tests**. Reported Day 09 cove
 | Storage | 53 | 77.98% | 73.66% |
 
 Hosted CI and Extended Integration passed in the Day 09 baseline. The badges show the hosted workflow status for `main`. CI uses read-only workflow permissions, pinned actions, isolated test databases, dependency audits, and secret scanning. Local services bind to loopback and credentials stay in local configuration. [CI controls](docs/ci_cd_architecture.md) · [Dependency security audit](docs/dependency_security_audit.md)
+
+Run the quality checks locally or use the individual suite commands for Airflow, storage, and opt-in integration tests. [Local quality checks](docs/local_quality_checks.md) · [Test suite commands](docs/test_coverage_audit.md#run-each-suite)
 
 ## Quick start
 

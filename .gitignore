@@ -27,7 +27,13 @@ dbt/logs/
 dbt/dbt_packages/
 dbt/.user.yml
 
-/data/
+/data/*
+!/data/raw/
+!/data/processed/
+/data/raw/*
+/data/processed/*
+!/data/raw/.gitkeep
+!/data/processed/.gitkeep
 
 # Power BI Desktop local state and private recovery evidence.
 dashboards/powerbi/**/.pbi/
