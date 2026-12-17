@@ -1,7 +1,7 @@
 # Day 06 snapshot orchestration
 
 `tourism_snapshot_pipeline` replays or refreshes source files through the
-existing Day 04 loaders and Day 05 dbt project. The [Day 06 README instructions](../README.md#day-06--local-airflow)
+existing loaders and dbt project. The [Airflow quick start](quickstart.md#start-airflow)
 set up the Airflow Compose services. Rebuild the image after DAG or code
 changes and ensure the existing warehouse service is running in the same
 Compose project.
@@ -41,7 +41,7 @@ In the Airflow UI, select `tourism_snapshot_pipeline`, unpause it and choose
 partitions through the existing loader.
 
 From the repository root in PowerShell, use the same `$airflowCompose` arguments
-and secret setup as the README. The default trigger needs no JSON argument.
+and secret setup as the quick start. The default trigger needs no JSON argument.
 
 ```powershell
 docker compose @airflowCompose exec -T airflow-scheduler airflow dags unpause tourism_snapshot_pipeline
@@ -128,23 +128,19 @@ and confirm `verify_warehouse` succeeds before using the refreshed marts.
 
 ## Isolated tests
 
-Run the Airflow SDK tests using the Airflow image and the preflight tests using
-the pipeline environment in that same image. These test commands use mock
-subprocesses and database connections. `--no-deps` skips starting service
-dependencies, and `airflow-init` supplies a service definition without the
-scheduler's warehouse credentials or source mounts.
+The main pytest suite includes the refresh and preflight checks in
+`airflow/tests/pipeline`. The Airflow image supplies the SDK for all four DAGs.
+The DAG tests use mocked subprocesses and run with the container network disabled.
+See the [test audit](test_coverage_audit.md) for environment setup and commands.
 
 ```powershell
-docker compose @airflowCompose run --rm --no-deps --entrypoint python airflow-init -m unittest discover -s /opt/airflow/tests -p test_tourism_snapshot_pipeline.py -v
-docker compose @airflowCompose run --rm --no-deps --entrypoint /opt/tourism/venvs/pipeline/bin/python airflow-init -m unittest discover -s /opt/airflow/tests -p test_snapshot_checks.py -v
-docker compose @airflowCompose run --rm --no-deps --entrypoint /opt/tourism/venvs/pipeline/bin/python airflow-init -m unittest discover -s /opt/airflow/tests -p test_refresh_inputs.py -v
+python -m pytest airflow/tests/pipeline -q
+docker run --rm --network none --entrypoint python tourism-airflow:3.4.0-python3.12 -m unittest discover -s /opt/airflow/tests -v
 ```
-
-The existing Windows `pytest tests/` command remains independent of Airflow.
 
 ## Day 08 data lake orchestration
 
-Use the [Day 08 startup instructions](../README.md#publish-through-airflow) to
+Use the [lake startup instructions](quickstart.md#publish-through-airflow) to
 start the optional SeaweedFS overlay and prepare the three buckets. The
 scheduler runs storage commands in `/opt/tourism/venvs/storage` and reads
 `.env.storage` through a scheduler-only Compose secret. The source dataset
@@ -199,9 +195,5 @@ unpaused. The replay condition matters because refresh mode writes to its
 own run directory and the lake DAG reads the configured replay mounts.
 The shipped DAGs have no automatic trigger.
 
-Run the DAG import and dependency tests in the core Airflow environment.
-They mock subprocess execution and reject network connections during import.
-
-```powershell
-docker compose @lakeCompose run --rm --no-deps --entrypoint python airflow-init -m unittest discover -s /opt/airflow/tests -p test_tourism_data_lake_pipeline.py -v
-```
+The [isolated DAG suite](#isolated-tests) includes the `tourism_data_lake_pipeline`
+graph, runtime parameters, shared pool and subprocess failure tests.

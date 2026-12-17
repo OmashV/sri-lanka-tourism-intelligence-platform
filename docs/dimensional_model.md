@@ -4,7 +4,7 @@ The dbt project reads the Day 04 `staging` tables and tourism quality reports in
 `audit`. It publishes Silver views and Gold tables. Source row lineage travels
 with each fact, including load timestamps, file paths, and PDF pages where
 available. The location seed is exported deterministically from
-[`config/locations.json`](../config/locations.json). See the [README](../README.md#day-05--dbt-core)
+[`config/locations.json`](../config/locations.json). See the [dbt quick start](quickstart.md#build-and-validate-dbt)
 for build and seed synchronization commands.
 
 ## Star schemas

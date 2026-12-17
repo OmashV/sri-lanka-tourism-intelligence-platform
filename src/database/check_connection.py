@@ -24,8 +24,11 @@ def main() -> int:
         print(f"PostgreSQL configuration error. {exc}", file=sys.stderr)
         return 1
     except SQLAlchemyError as exc:
-        print(f"PostgreSQL connection check failed ({type(exc).__name__}). "
-              "Check the service status and database settings in .env.", file=sys.stderr)
+        print(
+            f"PostgreSQL connection check failed ({type(exc).__name__}). "
+            "Check the service status and database settings in .env.",
+            file=sys.stderr,
+        )
         return 1
 
     if result != 1:

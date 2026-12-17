@@ -1,0 +1,29 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.1.0/schema.json",
+  "name": "93f4c723f626fa80e444",
+  "displayName": "Synthetic booking context",
+  "displayOption": "FitToPage",
+  "height": 293,
+  "width": 510,
+  "pageBinding": {
+    "name": "e2ef0fd8d47aad32f4ac",
+    "type": "Tooltip",
+    "parameters": []
+  },
+  "objects": {
+    "pageInformation": [
+      {
+        "properties": {
+          "pageInformationType": {
+            "expr": {
+              "Literal": {
+                "Value": "true"
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "visibility": "HiddenInViewMode"
+}

@@ -1,34 +1,42 @@
 .venv/
-.venv-dbt/
-.venv-storage/
+.venv-*/
+venv/
+.quality/
+.coverage
+.coverage.*
+.ruff_cache/
+.mypy_cache/
 .env
 .env.*
 !.env.example
 !.env.storage.example
+.aws/
+secrets/
 .airflow-local/
 __pycache__/
 *.pyc
 .pytest_cache/
 .pytest-tmp/
 .pytest-tmp-*/
+*.log
+*.tmp
+*.bak
 
 dbt/target/
 dbt/logs/
 dbt/dbt_packages/
 dbt/.user.yml
 
-data/raw/*
-data/processed/*
-
-!data/raw/.gitkeep
-!data/processed/.gitkeep
+/data/
 
 # Power BI Desktop local state and private recovery evidence.
 dashboards/powerbi/**/.pbi/
 dashboards/powerbi/**/credentials.*
+dashboards/powerbi/**/localSettings.json
 dashboards/powerbi/**/*.abf
 dashboards/powerbi/**/*.trc
 dashboards/powerbi/**/*.sqlitedb*
+dashboards/powerbi/**/*.pbix
 AnalysisServicesWorkspace_*/
 PowerBI-Recovery-*/
 PowerBI-Blank-PBIP-Backup-*/

@@ -1,0 +1,148 @@
+table Date
+	lineageTag: a0bec1b4-3c56-4d2c-adac-fa273d60551a
+	dataCategory: Time
+
+	column date_key
+		dataType: int64
+		formatString: 0
+		sourceProviderType: int
+		lineageTag: 9f3a52d6-93da-478e-8c30-b5f7ed7d3e75
+		summarizeBy: none
+		sourceColumn: date_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column calendar_date
+		dataType: dateTime
+		isKey
+		formatString: Long Date
+		sourceProviderType: date
+		lineageTag: 7c2e8e7b-b9c5-4cae-bb3f-9cebcda86965
+		summarizeBy: none
+		sourceColumn: calendar_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column year
+		dataType: int64
+		formatString: 0
+		sourceProviderType: int
+		lineageTag: 43981b40-7c04-4e2b-ac2e-05d79c98cf66
+		summarizeBy: sum
+		sourceColumn: year
+
+		annotation SummarizationSetBy = Automatic
+
+	column quarter
+		dataType: int64
+		formatString: 0
+		sourceProviderType: int
+		lineageTag: 365b557e-d17b-4856-8c51-b0cf7b74239a
+		summarizeBy: sum
+		sourceColumn: quarter
+
+		annotation SummarizationSetBy = Automatic
+
+	column month
+		dataType: int64
+		formatString: 0
+		sourceProviderType: int
+		lineageTag: b183dd28-37f3-43a6-8171-47ee235721f4
+		summarizeBy: sum
+		sourceColumn: month
+
+		annotation SummarizationSetBy = Automatic
+
+	column month_name
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: b0e5da08-6ad9-4f8c-bd3b-a8d367941f67
+		summarizeBy: none
+		sourceColumn: month_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column month_start
+		dataType: dateTime
+		formatString: Long Date
+		sourceProviderType: date
+		lineageTag: 5cea0974-7c33-45c2-bc6f-5f92379870e9
+		summarizeBy: none
+		sourceColumn: month_start
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column day_of_week
+		dataType: int64
+		formatString: 0
+		sourceProviderType: int
+		lineageTag: 16646aeb-ed22-48d5-b6da-5b39eaf4bb82
+		summarizeBy: sum
+		sourceColumn: day_of_week
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_weekend
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		sourceProviderType: bit
+		lineageTag: 74384393-05d2-48c8-b66c-5fe3d1707fdf
+		summarizeBy: none
+		sourceColumn: is_weekend
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Report Year' = YEAR('Date'[calendar_date])
+		formatString: 0
+		lineageTag: 74c74824-6c15-47d6-8caa-6fc0f80055fb
+		summarizeBy: sum
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Report Month Number' = MONTH('Date'[calendar_date])
+		formatString: 0
+		lineageTag: 9b96359b-9862-41d4-96e9-c7b1a0da7dd0
+		summarizeBy: sum
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Report Month' = FORMAT('Date'[calendar_date], "MMM")
+		lineageTag: 59d4bbec-40ed-44f8-a917-52de7ddf9efc
+		summarizeBy: none
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Year Month' = FORMAT('Date'[calendar_date], "yyyy-MM")
+		lineageTag: 250a4f52-2848-444a-834a-3f926ee8077f
+		summarizeBy: none
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Year Month Sort' =
+			
+			YEAR('Date'[calendar_date]) * 100
+			    + MONTH('Date'[calendar_date])
+		formatString: 0
+		lineageTag: 7779eaee-6161-4fe6-8183-1fd569469ffc
+		summarizeBy: sum
+		sortByColumn: 'Year Month'
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Date = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("127.0.0.1:5434", "tourism_dw"),
+				    gold_dim_date = Source{[Schema="gold",Item="dim_date"]}[Data]
+				in
+				    gold_dim_date
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

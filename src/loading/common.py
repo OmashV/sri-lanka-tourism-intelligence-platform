@@ -32,8 +32,9 @@ class SourceFile:
 
     @property
     def name(self) -> str:
-        return (self.path.relative_to(PROJECT_ROOT) if self.path.is_relative_to(PROJECT_ROOT)
-                else self.path).as_posix()
+        return (
+            self.path.relative_to(PROJECT_ROOT) if self.path.is_relative_to(PROJECT_ROOT) else self.path
+        ).as_posix()
 
     @property
     def sha256(self) -> str:

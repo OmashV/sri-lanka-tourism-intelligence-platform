@@ -22,8 +22,10 @@ def stage_reports(year: int, output_dir: Path, *, source_dir: Path = RAW_DIR) ->
     paths = [Path(f"year={year:04d}") / f"month={month:02d}" / "arrivals.pdf" for month in range(1, 13)]
     missing = [path.as_posix() for path in paths if not (source_dir / path).is_file()]
     if missing:
-        raise ValueError(f"Missing original SLTDA reports under {source_dir}: {', '.join(missing)}. "
-                         "Supply the official PDFs before retrying. This pipeline does not download them.")
+        raise ValueError(
+            f"Missing original SLTDA reports under {source_dir}: {', '.join(missing)}. "
+            "Supply the official PDFs before retrying. This pipeline does not download them."
+        )
 
     for path in paths:
         save_raw_data((source_dir / path).read_bytes(), destination / path)

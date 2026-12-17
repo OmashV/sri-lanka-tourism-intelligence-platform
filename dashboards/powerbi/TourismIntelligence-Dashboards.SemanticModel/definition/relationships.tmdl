@@ -1,0 +1,46 @@
+relationship 7b9e3879-14fd-be09-d6d9-6dacf3b342cc
+	fromColumn: Tourism.date_key
+	toColumn: Date.date_key
+
+relationship edb09605-12ef-f23d-15f6-1e6699f36ce3
+	fromColumn: Weather.date_key
+	toColumn: Date.date_key
+
+relationship 7498cd47-a5d3-7c71-1b88-0e5d7cb79f11
+	fromColumn: Bookings.check_in_date_key
+	toColumn: Date.date_key
+
+relationship 0d69424c-f5b0-f244-5466-19f00578dec4
+	fromColumn: Tourism.country_key
+	toColumn: Country.country_key
+
+relationship 16f8a19a-699c-f42e-41af-b63c7c52050f
+	fromColumn: Bookings.country_key
+	toColumn: Country.country_key
+
+relationship f76921be-e893-4380-fc5f-28869a7d9be5
+	fromColumn: Weather.location_key
+	toColumn: Location.location_key
+
+relationship 1d13717b-a4e1-9667-4d33-25c256723fc6
+	fromColumn: Bookings.location_key
+	toColumn: Location.location_key
+
+relationship 1421933e-307b-4be6-64a1-13cefc91dad0
+	fromColumn: Bookings.hotel_key
+	toColumn: Hotel.hotel_key
+
+relationship 33deb268-46c5-6606-f47e-bd59b55736f7
+	fromColumn: Tourism.market_key
+	toColumn: Market.market_key
+
+relationship 78072749-d0a1-c797-8484-324e0e10b4bd
+	isActive: false
+	fromColumn: Bookings.booking_date_key
+	toColumn: Date.date_key
+
+relationship 6bce2868-27ca-50a9-6488-5d3ca7cb0bb2
+	isActive: false
+	fromColumn: Bookings.check_out_date_key
+	toColumn: Date.date_key
+

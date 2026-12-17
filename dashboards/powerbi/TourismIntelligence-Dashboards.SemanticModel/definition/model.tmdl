@@ -1,0 +1,27 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: en-US
+	valueFilterBehavior: independent
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+annotation PBI_ProTooling = ["DevMode"]
+
+annotation PBI_QueryOrder = ["Date","Country","Location","Hotel","Market","Tourism","Bookings","Weather","_Measures"]
+
+ref table _Measures
+ref table Bookings
+ref table Country
+ref table Date
+ref table Hotel
+ref table Location
+ref table Market
+ref table Tourism
+ref table Weather
+
+ref cultureInfo en-US
+

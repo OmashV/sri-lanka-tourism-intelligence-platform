@@ -1,0 +1,53 @@
+table Country
+	lineageTag: dd31ab68-6661-4d48-93dc-279452b1b82f
+
+	column country_key
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: bdccb945-9056-440b-a9ca-c870d2740fbb
+		summarizeBy: none
+		sourceColumn: country_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column country_identity
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 47bc395f-e1d3-4077-9f74-07016a646d53
+		summarizeBy: none
+		sourceColumn: country_identity
+
+		annotation SummarizationSetBy = Automatic
+
+	column country_name
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: af0f5227-1cc8-4b53-811f-4b27d0b6f013
+		summarizeBy: none
+		sourceColumn: country_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_unknown
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		sourceProviderType: bit
+		lineageTag: 1f2209b1-a191-4951-bd1d-0d6b1c8ad71a
+		summarizeBy: none
+		sourceColumn: is_unknown
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Country = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("127.0.0.1:5434", "tourism_dw"),
+				    gold_dim_country = Source{[Schema="gold",Item="dim_country"]}[Data]
+				in
+				    gold_dim_country
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

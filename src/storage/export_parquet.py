@@ -110,56 +110,89 @@ def guard_warehouse_export(connection: Connection) -> None:
         ("stg_tourism_arrivals", "fact_tourism_arrivals", "year, month, market_key"),
         ("stg_bookings", "fact_bookings", "booking_id"),
     ):
-        stale = connection.scalar(text(f"""
+        stale = connection.scalar(
+            text(f"""
             SELECT EXISTS (
                 SELECT 1
                 FROM silver.{view} AS staged FULL JOIN gold.{fact} AS built USING ({grain})
                 WHERE staged.loaded_at IS DISTINCT FROM built.loaded_at
             )
-        """))
+        """)
+        )
         if stale:
-            raise WarehouseBuildPending(f"Gold relation {fact} is behind staging. Wait for the warehouse build.")
+            raise WarehouseBuildPending(
+                f"Gold relation {fact} is behind staging. Wait for the warehouse build."
+            )
 
 
 def year_parameters(year: int) -> dict:
-    return {"year": year, "first_day": date(year, 1, 1), "last_day": date(year, 12, 31),
-            "next_year": date(year + 1, 1, 1)}
+    return {
+        "year": year,
+        "first_day": date(year, 1, 1),
+        "last_day": date(year, 12, 31),
+        "next_year": date(year + 1, 1, 1),
+    }
 
 
 def reconcile_warehouse(connection: Connection, year: int, locations: tuple[str, ...]) -> dict:
-    checks = connection.execute(text(VERIFICATION_SQL.read_text(encoding="utf-8")), {
-        **year_parameters(year), "location_ids": list(locations), "location_count": len(locations),
-        "weather_count": len(locations) * (365 + isleap(year)), "check_reference": year == 2025,
-    }).mappings().all()
+    checks = (
+        connection.execute(
+            text(VERIFICATION_SQL.read_text(encoding="utf-8")),
+            {
+                **year_parameters(year),
+                "location_ids": list(locations),
+                "location_count": len(locations),
+                "weather_count": len(locations) * (365 + isleap(year)),
+                "check_reference": year == 2025,
+            },
+        )
+        .mappings()
+        .all()
+    )
     failures = [check["metric"] for check in checks if not check["passed"]]
-    values = {SQL_METRICS[check["metric"]]: check["gold"] for check in checks if check["metric"] in SQL_METRICS}
+    values = {
+        SQL_METRICS[check["metric"]]: check["gold"] for check in checks if check["metric"] in SQL_METRICS
+    }
     if failures or values.keys() != REFERENCE_2025.keys():
         raise ValueError("Warehouse reconciliation failed. " + (", ".join(failures) or "Missing metrics."))
-    return {name: format(values[name], "f") if name == "realized_revenue_usd" else int(values[name])
-            for name in values}
+    return {
+        name: format(values[name], "f") if name == "realized_revenue_usd" else int(values[name])
+        for name in values
+    }
 
 
 def check_source_lineage(connection: Connection, year: int, audit: dict) -> None:
     """Match the exact local staging inputs against the latest successful warehouse load."""
-    rows = connection.execute(text("""
+    rows = connection.execute(
+        text("""
         SELECT DISTINCT ON (p.dataset, p.partition_key)
             p.dataset, p.partition_key, p.source_sha256, p.records_loaded
         FROM audit.partition_loads AS p
         JOIN audit.pipeline_runs AS r USING (run_id)
         WHERE r.reporting_year = :year AND p.status = 'SUCCESS'
         ORDER BY p.dataset, p.partition_key, p.load_id DESC
-    """), {"year": year})
+    """),
+        {"year": year},
+    )
     known = {(dataset, partition): (digest, count) for dataset, partition, digest, count in rows}
-    mismatches = [f"{dataset}/{partition}" for (dataset, partition), source in audit.items()
-                  if known.get((dataset, partition)) != source]
+    mismatches = [
+        f"{dataset}/{partition}"
+        for (dataset, partition), source in audit.items()
+        if known.get((dataset, partition)) != source
+    ]
     if mismatches:
-        raise ValueError(f"Local inputs differ from the loaded warehouse snapshot ({len(mismatches)} partitions; "
-                         f"first: {mismatches[0]}).")
+        raise ValueError(
+            f"Local inputs differ from the loaded warehouse snapshot ({len(mismatches)} partitions; "
+            f"first: {mismatches[0]})."
+        )
 
 
 def arrow_description(schema: pa.Schema) -> dict:
-    return {"columns": [{"name": field.name, "type": str(field.type), "nullable": field.nullable}
-                        for field in schema]}
+    return {
+        "columns": [
+            {"name": field.name, "type": str(field.type), "nullable": field.nullable} for field in schema
+        ]
+    }
 
 
 def decimal_type(whole_digits: int, scale: int) -> pa.DataType:
@@ -172,12 +205,15 @@ def decimal_type(whole_digits: int, scale: int) -> pa.DataType:
 
 
 def relation_schema(connection: Connection, relation: Relation, scope: str, params: dict):
-    columns = connection.execute(text("""
+    columns = connection.execute(
+        text("""
         SELECT column_name, udt_name, is_nullable
         FROM information_schema.columns
         WHERE table_schema = :layer AND table_name = :name
         ORDER BY ordinal_position
-    """), {"layer": relation.layer, "name": relation.name}).all()
+    """),
+        {"layer": relation.layer, "name": relation.name},
+    ).all()
     if not columns:
         raise ValueError(f"Missing relation or column permissions for {relation.dataset}.")
     quote = connection.dialect.identifier_preparer.quote
@@ -240,8 +276,18 @@ def export_relations(connection: Connection, year: int, directory: Path, buckets
             raise ValueError(f"The warehouse export {relation.dataset} has no rows.")
         schemas[relation.dataset] = arrow_description(schema)
         bucket = buckets[1] if relation.layer == "silver" else buckets[2]
-        objects.append(local_object(file, relation.dataset, bucket, path, "parquet",
-                                    f"postgresql:{relation.dataset}", rows=count, synthetic=relation.synthetic))
+        objects.append(
+            local_object(
+                file,
+                relation.dataset,
+                bucket,
+                path,
+                "parquet",
+                f"postgresql:{relation.dataset}",
+                rows=count,
+                synthetic=relation.synthetic,
+            )
+        )
     return objects, schemas
 
 

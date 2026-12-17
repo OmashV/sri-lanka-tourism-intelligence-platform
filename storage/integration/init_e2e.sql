@@ -1,0 +1,3 @@
+CREATE ROLE tourism_lake_ci_runner LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE
+    NOREPLICATION NOBYPASSRLS PASSWORD 'ci-disposable-runner';
+CREATE DATABASE tourism_lake_ci OWNER tourism_lake_ci_runner;

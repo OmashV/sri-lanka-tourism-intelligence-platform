@@ -1,0 +1,323 @@
+table Bookings
+	lineageTag: 4105e0d2-4cc9-41f1-99b5-fbd4b3499315
+
+	column booking_id
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: aa73175e-c22c-4424-995a-6bf06962186c
+		summarizeBy: none
+		sourceColumn: booking_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column booking_date_key
+		dataType: int64
+		formatString: 0
+		sourceProviderType: int
+		lineageTag: a3838090-57fc-4fcc-baef-b80d629a9c98
+		summarizeBy: sum
+		sourceColumn: booking_date_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column check_in_date_key
+		dataType: int64
+		formatString: 0
+		sourceProviderType: int
+		lineageTag: 7117b479-e4da-492a-b513-1c711f8e30d6
+		summarizeBy: none
+		sourceColumn: check_in_date_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column check_out_date_key
+		dataType: int64
+		formatString: 0
+		sourceProviderType: int
+		lineageTag: 186dd7d1-6148-451c-b933-0ad54df96e78
+		summarizeBy: sum
+		sourceColumn: check_out_date_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column hotel_key
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: e1a1bb71-07ea-444d-a855-7cb266295900
+		summarizeBy: none
+		sourceColumn: hotel_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column location_key
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: ab2ac09d-b0c4-482a-b77f-21b6eba0ce10
+		summarizeBy: none
+		sourceColumn: location_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column country_key
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: c697ff82-5593-48ac-933d-90285d97c921
+		summarizeBy: none
+		sourceColumn: country_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column booking_date
+		dataType: dateTime
+		formatString: Long Date
+		sourceProviderType: date
+		lineageTag: f4506d4f-d72c-448b-8651-a9217855f2f2
+		summarizeBy: none
+		sourceColumn: booking_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column check_in_date
+		dataType: dateTime
+		formatString: Long Date
+		sourceProviderType: date
+		lineageTag: 4fa68ac6-b42a-4fe9-876e-af92359151b0
+		summarizeBy: none
+		sourceColumn: check_in_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column check_out_date
+		dataType: dateTime
+		formatString: Long Date
+		sourceProviderType: date
+		lineageTag: b8e97846-923d-4b3c-b670-95caa542a32d
+		summarizeBy: none
+		sourceColumn: check_out_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column hotel_id
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: d17c28d0-fd4f-429c-9f99-a2ed104b9574
+		summarizeBy: none
+		sourceColumn: hotel_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column location_id
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 33e02135-3784-4093-bfc8-bd82718beb83
+		summarizeBy: none
+		sourceColumn: location_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column country
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 9b6becd3-d3fd-4637-b6f7-a9dd0b88d7d0
+		summarizeBy: none
+		sourceColumn: country
+
+		annotation SummarizationSetBy = Automatic
+
+	column room_type
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 2666a8ad-1789-4953-ad36-310457cbed5a
+		summarizeBy: none
+		sourceColumn: room_type
+
+		annotation SummarizationSetBy = Automatic
+
+	column booking_channel
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 8f3a2128-4f22-4963-a49a-fcbea6e614e9
+		summarizeBy: none
+		sourceColumn: booking_channel
+
+		annotation SummarizationSetBy = Automatic
+
+	column guests
+		dataType: int64
+		formatString: 0
+		sourceProviderType: int
+		lineageTag: bd575596-b523-4a53-821c-9ec48ad23e04
+		summarizeBy: sum
+		sourceColumn: guests
+
+		annotation SummarizationSetBy = Automatic
+
+	column rooms
+		dataType: int64
+		formatString: 0
+		sourceProviderType: int
+		lineageTag: 138b9bbc-0b7e-4a23-971a-a3210ecf42f0
+		summarizeBy: sum
+		sourceColumn: rooms
+
+		annotation SummarizationSetBy = Automatic
+
+	column nights
+		dataType: int64
+		formatString: 0
+		sourceProviderType: int
+		lineageTag: 9e9f1cf1-e6b9-43de-8d15-066a04f513a5
+		summarizeBy: sum
+		sourceColumn: nights
+
+		annotation SummarizationSetBy = Automatic
+
+	column nightly_rate_usd
+		dataType: double
+		sourceProviderType: decimal
+		lineageTag: 28155a42-e370-4814-bb90-12f77299eda0
+		summarizeBy: sum
+		sourceColumn: nightly_rate_usd
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column quoted_amount_usd
+		dataType: double
+		sourceProviderType: decimal
+		lineageTag: 6f075163-f650-489a-908e-e29d6906e451
+		summarizeBy: sum
+		sourceColumn: quoted_amount_usd
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column booking_status
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 6dfc3b28-d6d6-4352-9ba9-0f6756d6b835
+		summarizeBy: none
+		sourceColumn: booking_status
+
+		annotation SummarizationSetBy = Automatic
+
+	column payment_status
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: a3e460ab-bd47-42ce-8aeb-2b2250c5c8f5
+		summarizeBy: none
+		sourceColumn: payment_status
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_cancelled
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		sourceProviderType: bit
+		lineageTag: 7c272abd-1c8b-4d22-b6c6-b2191b6fc3fe
+		summarizeBy: none
+		sourceColumn: is_cancelled
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_completed
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		sourceProviderType: bit
+		lineageTag: 8242853a-136a-43fa-b2be-a9ab3b94b659
+		summarizeBy: none
+		sourceColumn: is_completed
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_no_show
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		sourceProviderType: bit
+		lineageTag: 28b60789-32ff-4e29-adac-a4d6ffc012ff
+		summarizeBy: none
+		sourceColumn: is_no_show
+
+		annotation SummarizationSetBy = Automatic
+
+	column booked_room_nights
+		dataType: int64
+		formatString: 0
+		sourceProviderType: bigint
+		lineageTag: 3304e65a-8a09-49b6-b3ce-02cd19db08be
+		summarizeBy: sum
+		sourceColumn: booked_room_nights
+
+		annotation SummarizationSetBy = Automatic
+
+	column completed_room_nights
+		dataType: int64
+		formatString: 0
+		sourceProviderType: bigint
+		lineageTag: 05315b75-2f80-45d3-bffe-618391e16368
+		summarizeBy: sum
+		sourceColumn: completed_room_nights
+
+		annotation SummarizationSetBy = Automatic
+
+	column realized_revenue_usd
+		dataType: double
+		sourceProviderType: decimal
+		lineageTag: 5594a986-6cb4-4754-8b89-78098210b290
+		summarizeBy: sum
+		sourceColumn: realized_revenue_usd
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column is_synthetic
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		sourceProviderType: bit
+		lineageTag: ca0cfeb4-e673-4082-8b86-b5ca88158eec
+		summarizeBy: none
+		sourceColumn: is_synthetic
+
+		annotation SummarizationSetBy = Automatic
+
+	column source_file
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 48beade6-d993-442e-8a4e-ae9f20ad9ba5
+		summarizeBy: none
+		sourceColumn: source_file
+
+		annotation SummarizationSetBy = Automatic
+
+	column loaded_at
+		dataType: dateTime
+		formatString: General Date
+		sourceProviderType: datetime2
+		lineageTag: c6672d8c-5600-4ce4-a925-18a4ea9f25ea
+		summarizeBy: none
+		sourceColumn: loaded_at
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Bookings = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("127.0.0.1:5434", "tourism_dw"),
+				    gold_fact_bookings = Source{[Schema="gold",Item="fact_bookings"]}[Data]
+				in
+				    gold_fact_bookings
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+
